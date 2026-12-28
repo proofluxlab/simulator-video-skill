@@ -50,7 +50,9 @@ simulator-video-skill/
     ├── liquid-pour.md           # Layered color pour and fill
     ├── domino-chain.md          # Timed domino wave with a payoff
     ├── pendulum-wave.md         # 15 pendulums re-sync at second 30
-    └── pendulum-wave.html       # Working single-file pendulum simulator
+    ├── pendulum-wave.html       # Working single-file pendulum simulator
+    ├── binary-merge.md          # 16 circles merge into 1, area conserved
+    └── binary-merge.html        # Working single-file binary merge simulator
 ```
 
 ## Examples
@@ -61,6 +63,7 @@ simulator-video-skill/
 | [Liquid Pour](examples/liquid-pour.md) | Pour | 12 s | "The last drop is perfect" |
 | [Domino Chain](examples/domino-chain.md) | Topple | 11 s | "Wait for the bell" |
 | [Pendulum Wave](examples/pendulum-wave.md) ([simulator](examples/pendulum-wave.html)) | Swing / sync | 30 s | "They sync at second 30!" |
+| [Binary Merge](examples/binary-merge.md) ([simulator](examples/binary-merge.html)) | Merge | 20 s | "16 circles become 1!" |
 
 Each example includes the concept, a ready-to-paste agent prompt, scene
 parameters, capture settings, and a caption pack.
