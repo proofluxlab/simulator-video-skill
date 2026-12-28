@@ -27,7 +27,7 @@ vertical video with caption and hashtags.
 Clone the skill into your agent's skills directory:
 
 ```bash
-git clone https://github.com/dipmajhi8-a11y/simulator-video-skill.git
+git clone https://github.com/proofluxlab/simulator-video-skill.git
 ```
 
 Then ask your agent, for example:
@@ -48,7 +48,9 @@ simulator-video-skill/
 └── examples/
     ├── bouncing-balls.md        # Escalating bounce-count loop
     ├── liquid-pour.md           # Layered color pour and fill
-    └── domino-chain.md          # Timed domino wave with a payoff
+    ├── domino-chain.md          # Timed domino wave with a payoff
+    ├── pendulum-wave.md         # 15 pendulums re-sync at second 30
+    └── pendulum-wave.html       # Working single-file pendulum simulator
 ```
 
 ## Examples
@@ -58,13 +60,12 @@ simulator-video-skill/
 | [Bouncing Balls](examples/bouncing-balls.md) | Bounce | 10 s | "Wait for bounce 12" |
 | [Liquid Pour](examples/liquid-pour.md) | Pour | 12 s | "The last drop is perfect" |
 | [Domino Chain](examples/domino-chain.md) | Topple | 11 s | "Wait for the bell" |
+| [Pendulum Wave](examples/pendulum-wave.md) ([simulator](examples/pendulum-wave.html)) | Swing / sync | 30 s | "They sync at second 30!" |
 
 Each example includes the concept, a ready-to-paste agent prompt, scene
 parameters, capture settings, and a caption pack.
 
-## Video specs
+## License
 
-- Resolution: 1080 x 1920 (9:16)
-- Frame rate: 60 fps capture, 30 fps minimum export
-- Duration: 7-15 seconds, loopable
-- Audio: collision pops synced to impacts, -14 LUFS
+MIT — see `LICENSE` if present, otherwise treat examples as free to reuse
+with credit to proofluxlab.
