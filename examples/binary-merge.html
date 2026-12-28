@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Binary Merge — 16 Circles Become 1</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --bar-bg: rgba(12, 14, 22, 0.92);
+      --bar-border: rgba(255, 255, 255, 0.14);
+      --text: rgba(255, 255, 255, 0.92);
+      --muted: rgba(255, 255, 255, 0.62);
+      --accent: #38f2ff;
+      --target-h: 36px;
+      --bar-h: 46px;
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --target-h: 40px;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+    }
+
+    .stage-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas#stage {
+      display: block;
+      aspect-ratio: 9 / 16;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      background: #000000;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    .control-bar {
+      flex: 0 0 auto;
+      height: var(--bar-h);
+      max-height: 48px;
+      width: min(100%, 460px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 10px;
+      background: var(--bar-bg);
+      border-top: 1px solid var(--bar-border);
+      border-left: 1px solid var(--bar-border);
+      border-right: 1px solid var(--bar-border);
+      border-radius: 12px 12px 0 0;
+    }
+
+    @media (max-width: 460px) {
+      .control-bar {
+        width: 100%;
+        border-left: none;
+        border-right: none;
+        border-radius: 0;
+      }
+    }
+
+    .ctrl-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 44px;
+      height: var(--target-h);
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .ctrl-btn::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(56, 242, 255, 0.55);
+    }
+
+    .ctrl-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .ctrl-btn:active {
+      background: rgba(56, 242, 255, 0.18);
+    }
+
+    .ctrl-btn.sound-hint {
+      border-color: rgba(56, 242, 255, 0.42);
+      color: #a8f8ff;
+    }
+
+    .ctrl-btn svg {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
+      fill: currentColor;
+    }
+
+    .sound-note {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      margin-left: 2px;
+    }
+
+    @media (max-width: 375px) {
+      .ctrl-btn {
+        padding: 0 9px;
+        font-size: 12px;
+      }
+      .sound-note {
+        display: none;
+      }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="stage-wrap">
+      <canvas
+        id="stage"
+        width="1080"
+        height="1920"
+        role="img"
+        aria-label="Binary Merge animation: 16 neon circles merge in four steps into 1 giant circle with conserved total area, then split back to 16 in a 20-second loop."
+      ></canvas>
+    </div>
+
+    <div class="control-bar" role="toolbar" aria-label="Simulation controls">
+      <button type="button" id="btn-play" class="ctrl-btn" aria-pressed="true" aria-label="Pause simulation">
+        <svg id="icon-play" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 5h4v14H6zM14 5h4v14h-4z"/>
+        </svg>
+        <span id="label-play">Pause</span>
+      </button>
+
+      <button type="button" id="btn-replay" class="ctrl-btn" aria-label="Replay from 0 seconds">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5V2L7 6l5 4V7c3.31 0 6 2.69 6 6a6 6 0 0 1-10.24 4.24l-1.42 1.42A8 8 0 0 0 20 13c0-4.42-3.58-8-8-8z"/>
+        </svg>
+        <span>Replay</span>
+      </button>
+
+      <button type="button" id="btn-mute" class="ctrl-btn sound-hint" aria-pressed="true" aria-label="Enable sound">
+        <svg id="icon-mute" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9v6h4l5 5V4L7 9H3zm13.59 3L14 9.41 15.41 8 18 10.59 20.59 8 22 9.41 19.41 12 22 14.59 20.59 16 18 13.41 15.41 16 14 14.59 16.59 12z"/>
+        </svg>
+        <span id="label-mute">Sound</span>
+      </button>
+
+      <span id="sound-note" class="sound-note">Tap for sound</span>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // -----------------------------------------------------------------------
+      // Constants & Geometry (Conserved Area: count * pi * r^2 = 16 * pi * R0^2)
+      // -----------------------------------------------------------------------
+      const W = 1080;
+      const H = 1920;
+      const CX = 540;
+      const CY = 1020;
+      const S = 220;
+      const R0 = 68;
+      const DURATION = 20.0;
+
+      const RADII = [
+        R0,                   // Stage 0: 16 circles -> 68.00 px
+        R0 * Math.SQRT2,      // Stage 1:  8 circles -> 96.17 px
+        R0 * 2,               // Stage 2:  4 circles -> 136.00 px
+        R0 * 2 * Math.SQRT2,  // Stage 3:  2 circles -> 192.33 px
+        R0 * 4                // Stage 4:  1 circle  -> 272.00 px
+      ];
+
+      const TOTAL_AREA = Math.PI * RADII[4] * RADII[4]; // 16 * pi * 68^2 = 232427.59...
+
+      const COUNTS = [16, 8, 4, 2, 1];
+      const FORMULA_LABELS = [
+        "16 circles × r (68.00 px)",
+        "8 circles × r√2 (96.17 px)",
+        "4 circles × 2r (136.00 px)",
+        "2 circles × 2√2r (192.33 px)",
+        "1 circle × 4r (272.00 px)"
+      ];
+
+      // Distinct neon palette
+      const PALETTE = {
+        cyan:    [56, 242, 255],  // #38f2ff
+        blue:    [77, 141, 255],  // #4d8dff
+        violet:  [176, 107, 255], // #b06bff
+        magenta: [255, 59, 154],  // #ff3b9a
+        gold:    [255, 214, 107]  // radiant warm gold accent for climax
+      };
+
+      const GRID_PALETTE = [
+        [PALETTE.cyan,    PALETTE.blue,    PALETTE.violet,  PALETTE.magenta],
+        [PALETTE.blue,    PALETTE.violet,  PALETTE.magenta, PALETTE.cyan],
+        [PALETTE.violet,  PALETTE.magenta, PALETTE.cyan,    PALETTE.blue],
+        [PALETTE.magenta, PALETTE.cyan,    PALETTE.blue,    PALETTE.violet]
+      ];
+
+      // Exact deterministic timeline (seconds)
+      const T = {
+        M1_START: 0.20, M1_END: 2.20, M1_HOLD_END: 3.40,
+        M2_START: 3.60, M2_END: 5.60, M2_HOLD_END: 6.80,
+        M3_START: 7.00, M3_END: 9.00, M3_HOLD_END: 10.20,
+        M4_START: 10.40, M4_END: 12.40, M4_HOLD_END: 13.80,
+        FINALE_END: 16.80,
+        S1_START: 16.80, S1_END: 17.60,
+        S2_START: 17.60, S2_END: 18.40,
+        S3_START: 18.40, S3_END: 19.20,
+        S4_START: 19.20, S4_END: 19.92
+      };
+
+      // Audio cues (frequencies in Hz)
+      const AUDIO_EVENTS = [
+        { t: 2.20,  type: "merge", stage: 1, freqs: [293.66] },                    // D4
+        { t: 5.60,  type: "merge", stage: 2, freqs: [369.99] },                    // F#4
+        { t: 9.00,  type: "merge", stage: 3, freqs: [440.00] },                    // A4
+        { t: 12.40, type: "merge", stage: 4, freqs: [587.33, 440.00, 369.99, 293.66] }, // D5 warm chord
+        { t: 16.80, type: "split", stage: 3, freqs: [587.33] },                    // D5 pluck
+        { t: 17.60, type: "split", stage: 2, freqs: [440.00] },                    // A4 pluck
+        { t: 18.40, type: "split", stage: 1, freqs: [369.99] },                    // F#4 pluck
+        { t: 19.20, type: "split", stage: 0, freqs: [293.66] }                     // D4 pluck
+      ];
+
+      // -----------------------------------------------------------------------
+      // Helpers
+      // -----------------------------------------------------------------------
+      function normTime(raw) {
+        return ((raw % DURATION) + DURATION) % DURATION;
+      }
+
+      function clamp01(v) {
+        return v <= 0 ? 0 : (v >= 1 ? 1 : v);
+      }
+
+      function lerp(a, b, p) {
+        return a + (b - a) * p;
+      }
+
+      function easeInOutCubic(p) {
+        const x = clamp01(p);
+        return x < 0.5
+          ? 4 * x * x * x
+          : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      }
+
+      function easeOutCubic(p) {
+        const x = clamp01(p);
+        return 1 - Math.pow(1 - x, 3);
+      }
+
+      function lerpColor(c1, c2, p) {
+        return [
+          lerp(c1[0], c2[0], p),
+          lerp(c1[1], c2[1], p),
+          lerp(c1[2], c2[2], p)
+        ];
+      }
+
+      function rgba(c, a) {
+        return `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a.toFixed(3)})`;
+      }
+
+      // Saturation-preserving neon blend so complementary pairs stay electric (never muddy grey)
+      function avgColor(c1, c2) {
+        const r = (c1[0] + c2[0]) * 0.5;
+        const g = (c1[1] + c2[1]) * 0.5;
+        const b = (c1[2] + c2[2]) * 0.5;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        if (maxC < 1) return [r, g, b];
+        // Pull the lowest channel slightly down and scale brightest channel up toward 252
+        const scale = 252 / maxC;
+        const sr = r * scale;
+        const sg = g * scale;
+        const sb = b * scale;
+        const satFactor = 0.28;
+        const sMin = minC * scale;
+        return [
+          Math.max(0, Math.min(255, sr - (sMin * satFactor * (sr === sMin ? 1 : 0.15)))),
+          Math.max(0, Math.min(255, sg - (sMin * satFactor * (sg === sMin ? 1 : 0.15)))),
+          Math.max(0, Math.min(255, sb - (sMin * satFactor * (sb === sMin ? 1 : 0.15))))
+        ];
+      }
+
+      // Radiant elastic pop after merge (exact 1.0 by end of hold)
+      function popScale(dt, maxDt, amp) {
+        if (dt < 0 || dt >= maxDt) return 1;
+        const p = dt / maxDt;
+        const envelope = Math.pow(1 - p, 2.2);
+        return 1 + amp * envelope * Math.cos(p * Math.PI * 2.5);
+      }
+
+      // -----------------------------------------------------------------------
+      // Precompute Hierarchy Tree (16 -> 8 -> 4 -> 2 -> 1)
+      // -----------------------------------------------------------------------
+      const STAGES = [];
+
+      // Stage 0: 4x4 grid (16 circles)
+      const s0 = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          s0.push({
+            id: `0-${r}-${c}`,
+            row: r,
+            col: c,
+            x: CX + (c - 1.5) * S,
+            y: CY + (r - 1.5) * S,
+            r: RADII[0],
+            color: GRID_PALETTE[r][c].slice(),
+            children: null
+          });
+        }
+      }
+      STAGES.push(s0);
+
+      // Stage 1: Horizontal merge (16 -> 8) — vivid distinct hues per pair
+      const S1_ACCENTS = [
+        [48, 210, 255],  // cyan-electric
+        [224, 72, 212],  // violet-magenta
+        [118, 120, 255], // electric indigo
+        [255, 86, 198]   // bright orchid
+      ];
+      const s1 = [];
+      for (let r = 0; r < 4; r++) {
+        for (let cg = 0; cg < 2; cg++) {
+          const a = s0[r * 4 + cg * 2];
+          const b = s0[r * 4 + cg * 2 + 1];
+          const mixed = avgColor(a.color, b.color);
+          const accent = S1_ACCENTS[(r + cg * 2) % S1_ACCENTS.length];
+          s1.push({
+            id: `1-${r}-${cg}`,
+            x: (a.x + b.x) * 0.5,
+            y: (a.y + b.y) * 0.5,
+            r: RADII[1],
+            color: lerpColor(mixed, accent, 0.55),
+            children: [a, b]
+          });
+        }
+      }
+      STAGES.push(s1);
+
+      // Stage 2: Vertical merge (8 -> 4) — electric cyan-aqua & neon violet-magenta
+      const S2_ACCENTS = [
+        [62, 224, 255],
+        [216, 102, 255],
+        [216, 102, 255],
+        [62, 224, 255]
+      ];
+      const s2 = [];
+      for (let rg = 0; rg < 2; rg++) {
+        for (let cg = 0; cg < 2; cg++) {
+          const a = s1[(rg * 2) * 2 + cg];
+          const b = s1[(rg * 2 + 1) * 2 + cg];
+          const mixed = avgColor(a.color, b.color);
+          s2.push({
+            id: `2-${rg}-${cg}`,
+            x: (a.x + b.x) * 0.5,
+            y: (a.y + b.y) * 0.5,
+            r: RADII[2],
+            color: lerpColor(mixed, S2_ACCENTS[rg * 2 + cg], 0.62),
+            children: [a, b]
+          });
+        }
+      }
+      STAGES.push(s2);
+
+      // Stage 3: Horizontal merge (4 -> 2) — warm luminous cyan-gold blend
+      const s3 = [];
+      const S3_ACCENTS = [
+        [56, 242, 232],  // bright aqua-cyan
+        [255, 196, 68]   // vivid warm gold
+      ];
+      for (let rg = 0; rg < 2; rg++) {
+        const a = s2[rg * 2];
+        const b = s2[rg * 2 + 1];
+        const mixed = avgColor(a.color, b.color);
+        s3.push({
+          id: `3-${rg}`,
+          x: (a.x + b.x) * 0.5,
+          y: (a.y + b.y) * 0.5,
+          r: RADII[3],
+          color: lerpColor(mixed, S3_ACCENTS[rg], 0.78),
+          children: [a, b]
+        });
+      }
+      STAGES.push(s3);
+
+      // Stage 4: Vertical merge (2 -> 1) — radiant cyan-gold climax
+      const climaxColor = lerpColor(PALETTE.cyan, PALETTE.gold, 0.52); // warm radiant cyan-gold
+      const s4 = [{
+        id: "4-0",
+        x: CX,
+        y: CY,
+        r: RADII[4],
+        color: climaxColor,
+        children: [s3[0], s3[1]]
+      }];
+      STAGES.push(s4);
+
+      // -----------------------------------------------------------------------
+      // Offscreen Static Background (drawn once, zero per-frame blur cost)
+      // -----------------------------------------------------------------------
+      const bgCanvas = document.createElement("canvas");
+      bgCanvas.width = W;
+      bgCanvas.height = H;
+      const bgCtx = bgCanvas.getContext("2d");
+
+      function buildBackground() {
+        bgCtx.fillStyle = "#000000";
+        bgCtx.fillRect(0, 0, W, H);
+
+        // Ultra-subtle ambient radial depth at grid center (pure black edges)
+        const ambient = bgCtx.createRadialGradient(CX, CY, 80, CX, CY, 680);
+        ambient.addColorStop(0, "rgba(22, 42, 62, 0.30)");
+        ambient.addColorStop(0.5, "rgba(10, 14, 28, 0.14)");
+        ambient.addColorStop(1, "rgba(0, 0, 0, 0)");
+        bgCtx.fillStyle = ambient;
+        bgCtx.fillRect(0, 0, W, H);
+
+        // Very faint technical grid dots framing the 4x4 arena
+        bgCtx.fillStyle = "rgba(255, 255, 255, 0.05)";
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const x = CX + (c - 1.5) * S;
+            const y = CY + (r - 1.5) * S;
+            bgCtx.beginPath();
+            bgCtx.arc(x, y, 2.5, 0, Math.PI * 2);
+            bgCtx.fill();
+          }
+        }
+      }
+      buildBackground();
+
+      // -----------------------------------------------------------------------
+      // Canvas Setup
+      // -----------------------------------------------------------------------
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      // -----------------------------------------------------------------------
+      // Procedural Drawing Primitives (CPU-friendly, zero shadowBlur / filters)
+      // -----------------------------------------------------------------------
+      function drawNeonCircle(x, y, radius, color, options) {
+        const opts = options || {};
+        const glowBoost = opts.glowBoost || 0;
+        const isClimax = Boolean(opts.isClimax);
+        const alpha = opts.alpha !== undefined ? opts.alpha : 1;
+        if (alpha <= 0.002 || radius <= 0.5) return;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // 1. Cheap outer halo radial gradient
+        const haloR = radius * (1.42 + glowBoost * 0.28);
+        const halo = ctx.createRadialGradient(x, y, radius * 0.65, x, y, haloR);
+        halo.addColorStop(0, rgba(color, 0.28 + glowBoost * 0.22));
+        halo.addColorStop(0.55, rgba(color, 0.11 + glowBoost * 0.10));
+        halo.addColorStop(1, rgba(color, 0));
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(x, y, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Translucent glowing body fill
+        const body = ctx.createRadialGradient(
+          x - radius * 0.26,
+          y - radius * 0.28,
+          radius * 0.08,
+          x,
+          y,
+          radius
+        );
+        if (isClimax) {
+          body.addColorStop(0, "rgba(255, 252, 224, 0.92)");
+          body.addColorStop(0.32, rgba(PALETTE.gold, 0.62));
+          body.addColorStop(0.72, rgba(PALETTE.cyan, 0.42));
+          body.addColorStop(1, rgba(PALETTE.cyan, 0.20));
+        } else {
+          body.addColorStop(0, rgba(lerpColor(color, [255, 255, 255], 0.72), 0.72));
+          body.addColorStop(0.45, rgba(color, 0.34));
+          body.addColorStop(0.88, rgba(color, 0.20));
+          body.addColorStop(1, rgba(color, 0.36));
+        }
+        ctx.fillStyle = body;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Layered crisp neon strokes (zero shadowBlur!)
+        const lwOuter = Math.max(8, radius * 0.12);
+        const lwMid = Math.max(4, radius * 0.055);
+        const lwCore = Math.max(2, radius * 0.022);
+
+        ctx.strokeStyle = rgba(color, 0.22 + glowBoost * 0.16);
+        ctx.lineWidth = lwOuter;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(isClimax ? PALETTE.gold : color, 0.78);
+        ctx.lineWidth = lwMid;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = isClimax
+          ? "rgba(255, 252, 232, 0.95)"
+          : rgba(lerpColor(color, [255, 255, 255], 0.78), 0.95);
+        ctx.lineWidth = lwCore;
+        ctx.beginPath();
+        ctx.arc(x, y, radius - lwCore * 0.35, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 4. Glossy upper-left specular arc
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+        ctx.lineWidth = Math.max(2, radius * 0.03);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 0.76, Math.PI * 1.12, Math.PI * 1.48);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawMergeTether(a, b, ax, ay, bx, by, progress) {
+        if (progress <= 0.08 || progress >= 0.995) return;
+        const intensity = Math.sin(clamp01(progress) * Math.PI);
+        const mixed = avgColor(a.color, b.color);
+        ctx.save();
+        ctx.strokeStyle = rgba(mixed, 0.36 * intensity);
+        ctx.lineWidth = Math.max(6, a.r * 0.28 * intensity);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba([255, 255, 255], 0.35 * intensity);
+        ctx.lineWidth = Math.max(2, a.r * 0.08 * intensity);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawFlashRing(x, y, startR, endR, color, age, dur, thick) {
+        if (age < 0 || age >= dur) return;
+        const p = age / dur;
+        const ep = easeOutCubic(p);
+        const alpha = Math.pow(1 - p, 1.8);
+        if (alpha <= 0.004) return;
+        const ringR = lerp(startR, endR, ep);
+        const baseW = (thick || 10) * (1 - p * 0.65);
+
+        ctx.save();
+        ctx.strokeStyle = rgba(color, 0.28 * alpha);
+        ctx.lineWidth = baseW * 1.65;
+        ctx.beginPath();
+        ctx.arc(x, y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(lerpColor(color, [255, 255, 255], 0.65), 0.92 * alpha);
+        ctx.lineWidth = Math.max(1.5, baseW * 0.65);
+        ctx.beginPath();
+        ctx.arc(x, y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawRoundRect(x, y, w, h, r) {
+        const rr = Math.min(r, w * 0.5, h * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        ctx.lineTo(x + rr, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+        ctx.lineTo(x, y + rr);
+        ctx.quadraticCurveTo(x, y, x + rr, y);
+        ctx.closePath();
+      }
+
+      // -----------------------------------------------------------------------
+      // Compute Pure Deterministic Frame State from t in [0, 20)
+      // -----------------------------------------------------------------------
+      function computeState(t) {
+        const state = {
+          t,
+          stageIndex: 0,
+          activeCount: 16,
+          phaseLabel: "READY · 16",
+          circles: [],
+          tethers: [],
+          flashes: [],
+          finaleAlpha: 0,
+          pulsePhase: 0
+        };
+
+        // Helper for forward merge transitions
+        function renderMerge(stageFrom, tStart, tEnd, tHoldEnd, label, isFinal) {
+          const parents = STAGES[stageFrom + 1];
+          const rChild = RADII[stageFrom];
+          const rParent = RADII[stageFrom + 1];
+
+          if (t < tStart) {
+            state.stageIndex = stageFrom;
+            state.activeCount = COUNTS[stageFrom];
+            state.phaseLabel = stageFrom === 0 ? "GRID · 4×4" : `HOLD · ${COUNTS[stageFrom]}`;
+            const nodes = STAGES[stageFrom];
+            for (let i = 0; i < nodes.length; i++) {
+              state.circles.push({ x: nodes[i].x, y: nodes[i].y, r: rChild, color: nodes[i].color, glowBoost: 0, isClimax: false });
+            }
+          } else if (t < tEnd) {
+            const p = easeInOutCubic((t - tStart) / (tEnd - tStart));
+            state.stageIndex = stageFrom;
+            state.activeCount = COUNTS[stageFrom];
+            state.phaseLabel = `MERGE ${stageFrom + 1}/4 · ${stageFrom % 2 === 0 ? "H" : "V"}`;
+
+            for (let i = 0; i < parents.length; i++) {
+              const par = parents[i];
+              const a = par.children[0];
+              const b = par.children[1];
+              const ax = lerp(a.x, par.x, p);
+              const ay = lerp(a.y, par.y, p);
+              const bx = lerp(b.x, par.x, p);
+              const by = lerp(b.y, par.y, p);
+              const boost = Math.pow(p, 2.2) * 0.45;
+              const colA = lerpColor(a.color, par.color, p * 0.55);
+              const colB = lerpColor(b.color, par.color, p * 0.55);
+              state.tethers.push({ a, b, ax, ay, bx, by, p });
+              state.circles.push({ x: ax, y: ay, r: rChild, color: colA, glowBoost: boost, isClimax: false });
+              state.circles.push({ x: bx, y: by, r: rChild, color: colB, glowBoost: boost, isClimax: false });
+            }
+          } else {
+            const age = t - tEnd;
+            const holdDur = tHoldEnd - tEnd;
+            const pop = popScale(age, Math.min(0.68, holdDur * 0.65), isFinal ? 0.11 : 0.085);
+            const boost = Math.max(0, 1 - age / 0.62) * (isFinal ? 0.95 : 0.65);
+
+            state.stageIndex = stageFrom + 1;
+            state.activeCount = COUNTS[stageFrom + 1];
+            state.phaseLabel = isFinal ? "MERGED · 1" : `HOLD · ${COUNTS[stageFrom + 1]}`;
+
+            for (let i = 0; i < parents.length; i++) {
+              const par = parents[i];
+              state.circles.push({
+                x: par.x,
+                y: par.y,
+                r: rParent * pop,
+                color: par.color,
+                glowBoost: boost,
+                isClimax: isFinal
+              });
+              // Primary flash ring
+              state.flashes.push({
+                x: par.x,
+                y: par.y,
+                startR: rParent * 0.85,
+                endR: rParent * (isFinal ? 2.15 : 1.92),
+                color: isFinal ? PALETTE.gold : par.color,
+                age,
+                dur: isFinal ? 1.15 : 0.88,
+                thick: isFinal ? 15 : 11
+              });
+              // Second harmonic flash ring on final 2 -> 1 climax
+              if (isFinal) {
+                state.flashes.push({
+                  x: par.x,
+                  y: par.y,
+                  startR: rParent * 0.72,
+                  endR: rParent * 2.55,
+                  color: PALETTE.cyan,
+                  age: age - 0.14,
+                  dur: 1.12,
+                  thick: 11
+                });
+              }
+            }
+          }
+        }
+
+        // Helper for reverse split transitions (1->2, 2->4, 4->8, 8->16)
+        function renderSplit(stageFrom, tStart, tEnd) {
+          const stageTo = stageFrom - 1;
+          const parents = STAGES[stageFrom];
+          const dur = tEnd - tStart;
+          const age = t - tStart;
+          const p = easeInOutCubic(age / dur);
+          const rStart = RADII[stageFrom];
+          const rEnd = RADII[stageTo];
+          const rCur = lerp(rStart, rEnd, p);
+
+          state.stageIndex = p < 0.25 ? stageFrom : stageTo;
+          state.activeCount = p < 0.25 ? COUNTS[stageFrom] : COUNTS[stageTo];
+          state.phaseLabel = `SPLIT ${COUNTS[stageFrom]}→${COUNTS[stageTo]}`;
+
+          for (let i = 0; i < parents.length; i++) {
+            const par = parents[i];
+            const a = par.children[0];
+            const b = par.children[1];
+            const ax = lerp(par.x, a.x, p);
+            const ay = lerp(par.y, a.y, p);
+            const bx = lerp(par.x, b.x, p);
+            const by = lerp(par.y, b.y, p);
+            const colA = lerpColor(par.color, a.color, p);
+            const colB = lerpColor(par.color, b.color, p);
+            const climaxMix = stageFrom === 4 ? Math.max(0, 1 - p * 2.2) : 0;
+
+            state.circles.push({
+              x: ax,
+              y: ay,
+              r: rCur,
+              color: colA,
+              glowBoost: Math.max(0, (1 - p) * 0.28),
+              isClimax: climaxMix > 0.35
+            });
+            state.circles.push({
+              x: bx,
+              y: by,
+              r: rCur,
+              color: colB,
+              glowBoost: Math.max(0, (1 - p) * 0.28),
+              isClimax: climaxMix > 0.35
+            });
+
+            // Soft split ripple ring fading out well before t=20.00
+            if (age < 0.56) {
+              state.flashes.push({
+                x: par.x,
+                y: par.y,
+                startR: rStart * 0.72,
+                endR: rStart * 1.48,
+                color: par.color,
+                age,
+                dur: 0.56,
+                thick: 7
+              });
+            }
+          }
+        }
+
+        if (t < T.M1_HOLD_END) {
+          renderMerge(0, T.M1_START, T.M1_END, T.M1_HOLD_END, "16 → 8", false);
+        } else if (t < T.M2_HOLD_END) {
+          renderMerge(1, T.M2_START, T.M2_END, T.M2_HOLD_END, "8 → 4", false);
+        } else if (t < T.M3_HOLD_END) {
+          renderMerge(2, T.M3_START, T.M3_END, T.M3_HOLD_END, "4 → 2", false);
+        } else if (t < T.M4_HOLD_END) {
+          renderMerge(3, T.M4_START, T.M4_END, T.M4_HOLD_END, "2 → 1", true);
+        } else if (t < T.FINALE_END) {
+          // 13.80s - 16.80s Finale Hold: smooth windowed pulse (exact 0 at edges!)
+          const u = (t - T.M4_HOLD_END) / (T.FINALE_END - T.M4_HOLD_END);
+          const windowEnv = Math.sin(u * Math.PI);
+          const pulse = Math.sin(u * Math.PI * 4) * windowEnv;
+          const par = STAGES[4][0];
+          state.stageIndex = 4;
+          state.activeCount = 1;
+          state.phaseLabel = "FINALE · 1 = 16";
+          state.finaleAlpha = Math.min(1, windowEnv * 1.75);
+          state.pulsePhase = u;
+          state.circles.push({
+            x: par.x,
+            y: par.y,
+            r: RADII[4] * (1 + pulse * 0.028),
+            color: par.color,
+            glowBoost: 0.25 + (0.35 + 0.25 * Math.sin(u * Math.PI * 4)) * windowEnv,
+            isClimax: true
+          });
+        } else if (t < T.S1_END) {
+          renderSplit(4, T.S1_START, T.S1_END);
+        } else if (t < T.S2_END) {
+          renderSplit(3, T.S2_START, T.S2_END);
+        } else if (t < T.S3_END) {
+          renderSplit(2, T.S3_START, T.S3_END);
+        } else if (t < T.S4_END) {
+          renderSplit(1, T.S4_START, T.S4_END);
+        } else {
+          // 19.92s - 20.00s exact rest frame matching t = 0.00s pixel-for-pixel
+          state.stageIndex = 0;
+          state.activeCount = 16;
+          state.phaseLabel = "GRID · 4×4";
+          const nodes = STAGES[0];
+          for (let i = 0; i < nodes.length; i++) {
+            state.circles.push({ x: nodes[i].x, y: nodes[i].y, r: RADII[0], color: nodes[i].color, glowBoost: 0, isClimax: false });
+          }
+        }
+
+        return state;
+      }
+
+      // -----------------------------------------------------------------------
+      // HUD & Visual Overlays (Safe Margins: x 90..990, y 160..1760)
+      // -----------------------------------------------------------------------
+      function drawFinaleGuides(alpha, pulsePhase) {
+        if (alpha <= 0.005) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Subtle dashed ghost outlines of the original 16 circles inside/behind
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+        for (let i = 0; i < STAGES[0].length; i++) {
+          const n = STAGES[0][i];
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, R0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        // Soft pulsing outer luminous aura ring
+        const auraR = RADII[4] * (1.16 + 0.05 * Math.sin(pulsePhase * Math.PI * 4));
+        const aura = ctx.createRadialGradient(CX, CY, RADII[4] * 0.9, CX, CY, auraR * 1.32);
+        aura.addColorStop(0, "rgba(255, 214, 107, 0.24)");
+        aura.addColorStop(0.55, "rgba(56, 242, 255, 0.14)");
+        aura.addColorStop(1, "rgba(56, 242, 255, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(CX, CY, auraR * 1.32, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dimension callout: radius 4r = 272 px inside the giant circle bottom half
+        ctx.strokeStyle = "rgba(255, 248, 212, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(CX, CY);
+        ctx.lineTo(CX + RADII[4], CY);
+        ctx.stroke();
+
+        ctx.fillStyle = "#fff8d4";
+        ctx.beginPath();
+        ctx.arc(CX, CY, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(CX + RADII[4], CY, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rLabelW = 212;
+        const rLabelH = 38;
+        drawRoundRect(CX + RADII[4] * 0.5 - rLabelW * 0.5, CY + 14, rLabelW, rLabelH, 10);
+        ctx.fillStyle = "rgba(8, 18, 24, 0.72)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 248, 212, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.font = '700 26px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff8d4";
+        ctx.fillText("4r = 272 px", CX + RADII[4] * 0.5, CY + 14 + rLabelH * 0.5 + 1);
+
+        // Conserved area proof badge below the circle (well inside x: 90..990 and above watermark at 1790)
+        const bx = CX - 410;
+        const by = 1495;
+        const bw = 820;
+        const bh = 88;
+        drawRoundRect(bx, by, bw, bh, 22);
+        ctx.fillStyle = "rgba(14, 20, 30, 0.90)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 214, 107, 0.65)";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.font = '700 30px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffe58f";
+        ctx.fillText("16 × πr²  =  π(4r)²  =  232,428 px²", CX, by + bh * 0.5 + 1);
+
+        ctx.restore();
+      }
+
+      function drawHUD(state) {
+        const t = state.t;
+
+        // 1. Top 3px progress bar
+        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.fillRect(0, 0, W, 3);
+        const progW = (t / DURATION) * W;
+        if (progW > 0.2) {
+          const pg = ctx.createLinearGradient(0, 0, W, 0);
+          pg.addColorStop(0, "#38f2ff");
+          pg.addColorStop(0.32, "#4d8dff");
+          pg.addColorStop(0.58, "#b06bff");
+          pg.addColorStop(0.78, "#ff3b9a");
+          pg.addColorStop(1, "#ffd66b");
+          ctx.fillStyle = pg;
+          ctx.fillRect(0, 0, progW, 3);
+        }
+
+        // 2. Top-left subtle phase label (x=120, y=130)
+        ctx.save();
+        ctx.font = '600 24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.52)";
+        ctx.fillText(state.phaseLabel, 120, 130);
+
+        // 3. Top-right Timer HUD (x=960, y=130)
+        ctx.font = '600 28px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textAlign = "right";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+        const timeStr = t.toFixed(1).padStart(4, "0");
+        ctx.fillText(`${timeStr}s / 20.0s`, 960, 130);
+
+        // 4. Hookline top-center y=210px visible from Frame 1, bold 66px white
+        ctx.font = '800 66px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        // Subtle crisp glow stroke (zero shadowBlur)
+        ctx.strokeStyle = "rgba(56, 242, 255, 0.22)";
+        ctx.lineWidth = 10;
+        ctx.lineJoin = "round";
+        ctx.strokeText("16 CIRCLES BECOME 1!", CX, 210);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("16 CIRCLES BECOME 1!", CX, 210);
+
+        // 5. Stage Counter HUD y=310px: "16 -> 8 -> 4 -> 2 -> 1" with current count highlighted
+        const stageItems = ["16", "8", "4", "2", "1"];
+        const stageColors = ["#38f2ff", "#4d8dff", "#b06bff", "#ff3b9a", "#ffd66b"];
+        ctx.font = '700 42px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textBaseline = "middle";
+        const arrow = "→";
+        const gap = 36;
+        const widths = stageItems.map((s) => ctx.measureText(s).width);
+        const arrowW = ctx.measureText(arrow).width;
+        const totalW = widths.reduce((acc, w) => acc + w, 0) + arrowW * 4 + gap * 8;
+        let curX = CX - totalW * 0.5;
+        const counterY = 310;
+
+        for (let i = 0; i < stageItems.length; i++) {
+          const itemW = widths[i];
+          const itemCX = curX + itemW * 0.5;
+          const isActive = i === state.stageIndex;
+          const col = stageColors[i];
+
+          if (isActive) {
+            const pillW = itemW + 34;
+            const pillH = 56;
+            drawRoundRect(itemCX - pillW * 0.5, counterY - pillH * 0.5, pillW, pillH, 16);
+            ctx.fillStyle = col + "28";
+            ctx.fill();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(stageItems[i], itemCX, counterY + 2);
+          } else {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+            ctx.fillText(stageItems[i], itemCX, counterY + 2);
+          }
+
+          curX += itemW;
+          if (i < stageItems.length - 1) {
+            curX += gap;
+            ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+            ctx.fillText(arrow, curX + arrowW * 0.5, counterY + 1);
+            curX += arrowW + gap;
+          }
+        }
+
+        // 6. Formula y=395px
+        ctx.textBaseline = "alphabetic";
+        ctx.font = '600 32px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = "rgba(218, 240, 255, 0.90)";
+        ctx.fillText("A = πr²  •  r × √2 per merge", CX, 395);
+
+        // 7. Live readout below formula (sized cleanly inside x: 90..990 safe margins)
+        const readout = `${FORMULA_LABELS[state.stageIndex]}  |  Total Area = 16πr² (100% conserved)`;
+        ctx.font = '500 21px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = "rgba(130, 244, 255, 0.88)";
+        ctx.fillText(readout, CX, 448);
+
+        // Subtle muted status indicator inside safe area only if audio not yet unlocked
+        // (kept ultra-minimal so it never distracts)
+
+        // 8. Watermark bottom-center y=1790px
+        ctx.font = '500 26px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.fillText("@proofluxlab", CX, 1790);
+
+        ctx.restore();
+      }
+
+      // -----------------------------------------------------------------------
+      // Master Deterministic Render Function
+      // -----------------------------------------------------------------------
+      function render(rawTime) {
+        const t = normTime(rawTime);
+        const state = computeState(t);
+
+        // Draw static cached black + subtle vignette background
+        ctx.drawImage(bgCanvas, 0, 0);
+
+        // Finale ghost guides behind the giant circle
+        if (state.finaleAlpha > 0.005) {
+          drawFinaleGuides(state.finaleAlpha, state.pulsePhase);
+        }
+
+        // Approaching pair tether bridges
+        for (let i = 0; i < state.tethers.length; i++) {
+          const th = state.tethers[i];
+          drawMergeTether(th.a, th.b, th.ax, th.ay, th.bx, th.by, th.p);
+        }
+
+        // Expanding neon flash rings
+        for (let i = 0; i < state.flashes.length; i++) {
+          const f = state.flashes[i];
+          drawFlashRing(f.x, f.y, f.startR, f.endR, f.color, f.age, f.dur, f.thick);
+        }
+
+        // Circles
+        for (let i = 0; i < state.circles.length; i++) {
+          const c = state.circles[i];
+          drawNeonCircle(c.x, c.y, c.r, c.color, {
+            glowBoost: c.glowBoost,
+            isClimax: c.isClimax
+          });
+        }
+
+        // HUD & Watermark
+        drawHUD(state);
+
+        return state;
+      }
+
+      // Expose deterministic render hook for inspection/QA
+      window.render = render;
+      window.BINARY_MERGE_CONST = {
+        W, H, CX, CY, S, R0, DURATION, RADII, TOTAL_AREA, STAGES
+      };
+
+      // -----------------------------------------------------------------------
+      // Gesture-Gated Procedural Web Audio Synthesizer
+      // -----------------------------------------------------------------------
+      let audioCtx = null;
+      let masterGain = null;
+      let compressor = null;
+      let audioUnlocked = false;
+      let isMuted = true; // Starts silent until first user gesture unlocks audio
+
+      function unlockAudio(unmuteIfFirst) {
+        if (!audioCtx) {
+          const AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtor) return;
+          audioCtx = new AudioCtor();
+          compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.value = -16;
+          compressor.knee.value = 22;
+          compressor.ratio.value = 6;
+          compressor.attack.value = 0.003;
+          compressor.release.value = 0.14;
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0;
+
+          compressor.connect(masterGain);
+          masterGain.connect(audioCtx.destination);
+        }
+
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+
+        if (!audioUnlocked) {
+          audioUnlocked = true;
+          if (unmuteIfFirst) {
+            isMuted = false;
+          }
+        }
+        applyMuteGain();
+        updateAudioUI();
+      }
+
+      function applyMuteGain() {
+        if (!audioCtx || !masterGain) return;
+        const now = audioCtx.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.72, now, 0.02);
+      }
+
+      function playMergePop(freqs, isFinal) {
+        if (!audioUnlocked || isMuted || !audioCtx || audioCtx.state !== "running") return;
+        const now = audioCtx.currentTime;
+        const dur = isFinal ? 1.15 : 0.42;
+
+        for (let i = 0; i < freqs.length; i++) {
+          const freq = freqs[i];
+          const weight = isFinal ? (i === 0 ? 0.30 : 0.15) : 0.32;
+          const start = now + i * 0.018;
+
+          // Primary pitch-swept glossy sine pop
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = i === 0 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(freq * 1.38, start);
+          osc.frequency.exponentialRampToValueAtTime(freq, start + 0.048);
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(weight, start + 0.009);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.start(start);
+          osc.stop(start + dur + 0.02);
+
+          // Harmonic shimmer overtone (octave above)
+          const shimmer = audioCtx.createOscillator();
+          const sGain = audioCtx.createGain();
+          shimmer.type = "sine";
+          shimmer.frequency.setValueAtTime(freq * 2.0, start);
+          shimmer.frequency.exponentialRampToValueAtTime(freq * 2.01, start + dur * 0.65);
+
+          sGain.gain.setValueAtTime(0.0001, start);
+          sGain.gain.linearRampToValueAtTime(weight * 0.24, start + 0.012);
+          sGain.gain.exponentialRampToValueAtTime(0.0001, start + dur * 0.68);
+
+          shimmer.connect(sGain);
+          sGain.connect(compressor);
+          shimmer.start(start);
+          shimmer.stop(start + dur * 0.72 + 0.02);
+        }
+      }
+
+      function playSplitPluck(freq) {
+        if (!audioUnlocked || isMuted || !audioCtx || audioCtx.state !== "running") return;
+        const now = audioCtx.currentTime;
+        const dur = 0.24;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq * 1.04, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.96, now + dur);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(gain);
+        gain.connect(compressor);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function triggerCrossedEvents(prevT, curT) {
+        if (!playing || !audioUnlocked || isMuted) return;
+        const dt = curT - prevT;
+        if (dt <= 0 || dt > 0.35) return; // Ignore jumps/replay/long stalls
+
+        for (let i = 0; i < AUDIO_EVENTS.length; i++) {
+          const ev = AUDIO_EVENTS[i];
+          if (prevT < ev.t && curT >= ev.t) {
+            if (ev.type === "merge") {
+              playMergePop(ev.freqs, ev.stage === 4);
+            } else {
+              playSplitPluck(ev.freqs[0]);
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Playback Controls & Animation Loop
+      // -----------------------------------------------------------------------
+      const btnPlay = document.getElementById("btn-play");
+      const iconPlay = document.getElementById("icon-play");
+      const labelPlay = document.getElementById("label-play");
+      const btnReplay = document.getElementById("btn-replay");
+      const btnMute = document.getElementById("btn-mute");
+      const iconMute = document.getElementById("icon-mute");
+      const labelMute = document.getElementById("label-mute");
+      const soundNote = document.getElementById("sound-note");
+
+      const ICON_PAUSE = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+      const ICON_PLAY = '<path d="M8 5v14l11-7z"/>';
+      const ICON_SOUND_ON = '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>';
+      const ICON_SOUND_OFF = '<path d="M3 9v6h4l5 5V4L7 9H3zm13.59 3L14 9.41 15.41 8 18 10.59 20.59 8 22 9.41 19.41 12 22 14.59 20.59 16 18 13.41 15.41 16 14 14.59 16.59 12z"/>';
+
+      let playing = true;
+      let elapsed = 0;
+      let lastFrameMs = null;
+
+      function updatePlayUI() {
+        iconPlay.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+        labelPlay.textContent = playing ? "Pause" : "Play";
+        btnPlay.setAttribute("aria-pressed", String(playing));
+        btnPlay.setAttribute("aria-label", playing ? "Pause simulation" : "Play simulation");
+      }
+
+      function updateAudioUI() {
+        const showMuted = !audioUnlocked || isMuted;
+        iconMute.innerHTML = showMuted ? ICON_SOUND_OFF : ICON_SOUND_ON;
+        labelMute.textContent = !audioUnlocked ? "Sound" : (isMuted ? "Unmute" : "Mute");
+        btnMute.setAttribute("aria-pressed", String(showMuted));
+        btnMute.setAttribute("aria-label", !audioUnlocked ? "Enable sound" : (isMuted ? "Unmute sound" : "Mute sound"));
+        btnMute.classList.toggle("sound-hint", !audioUnlocked);
+        soundNote.textContent = !audioUnlocked ? "Tap for sound" : (isMuted ? "Muted" : "Sound on");
+      }
+
+      btnPlay.addEventListener("click", () => {
+        unlockAudio(true);
+        playing = !playing;
+        lastFrameMs = null;
+        updatePlayUI();
+        updateAudioUI();
+      });
+
+      btnReplay.addEventListener("click", () => {
+        unlockAudio(true);
+        elapsed = 0;
+        playing = true;
+        lastFrameMs = null;
+        render(0);
+        updatePlayUI();
+        updateAudioUI();
+      });
+
+      btnMute.addEventListener("click", () => {
+        if (!audioUnlocked) {
+          unlockAudio(true);
+        } else {
+          isMuted = !isMuted;
+          applyMuteGain();
+        }
+        updateAudioUI();
+      });
+
+      canvas.addEventListener("click", () => {
+        if (!audioUnlocked) {
+          unlockAudio(true);
+        } else {
+          isMuted = !isMuted;
+          applyMuteGain();
+        }
+        updateAudioUI();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = (e.target && e.target.tagName) || "";
+        if (e.code === "Space" && tag !== "BUTTON") {
+          e.preventDefault();
+          unlockAudio(true);
+          playing = !playing;
+          lastFrameMs = null;
+          updatePlayUI();
+          updateAudioUI();
+        } else if (e.key === "r" || e.key === "R") {
+          unlockAudio(true);
+          elapsed = 0;
+          playing = true;
+          lastFrameMs = null;
+          render(0);
+          updatePlayUI();
+          updateAudioUI();
+        } else if (e.key === "m" || e.key === "M") {
+          if (!audioUnlocked) {
+            unlockAudio(true);
+          } else {
+            isMuted = !isMuted;
+            applyMuteGain();
+          }
+          updateAudioUI();
+        }
+      });
+
+      // Tiny helper for QA audio state inspection (does NOT touch AudioContext)
+      window.__qaAudioState = () => ({
+        audioContextCreated: audioCtx !== null,
+        audioUnlocked,
+        isMuted,
+        audioState: audioCtx ? audioCtx.state : "dormant"
+      });
+
+      // Initial synchronous Frame 1 render (t = 0.00s) before RAF loop starts
+      render(0);
+      updatePlayUI();
+      updateAudioUI();
+
+      function tick(nowMs) {
+        if (playing) {
+          if (lastFrameMs === null) {
+            lastFrameMs = nowMs;
+          }
+          const rawDt = (nowMs - lastFrameMs) / 1000;
+          const dt = Math.min(Math.max(rawDt, 0), 0.1);
+          lastFrameMs = nowMs;
+
+          const prevT = normTime(elapsed);
+          elapsed = normTime(elapsed + dt);
+          triggerCrossedEvents(prevT, elapsed);
+          render(elapsed);
+        } else {
+          lastFrameMs = null;
+        }
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
