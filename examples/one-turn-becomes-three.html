@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>One Turn Becomes Three — 36:12 Gear Ratio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --panel-bg: rgba(14, 20, 34, 0.92);
+      --panel-border: rgba(255, 255, 255, 0.18);
+      --panel-hover: rgba(26, 36, 58, 0.96);
+      --text: #FFFFFF;
+      --cyan: #00E5FF;
+      --gold: #FFD166;
+      --red: #FF4D6D;
+      --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-wrap: break-word;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding:
+        max(6px, env(safe-area-inset-top, 0px))
+        max(8px, env(safe-area-inset-right, 0px))
+        max(12px, env(safe-area-inset-bottom, 0px))
+        max(8px, env(safe-area-inset-left, 0px));
+    }
+
+    .stage {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+
+    canvas#simCanvas {
+      display: block;
+      aspect-ratio: 9 / 16;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 100vh;
+      max-height: min(100vh, calc(100dvh - 88px));
+      background: #000000;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 0 4px;
+    }
+
+    .controls button {
+      appearance: none;
+      -webkit-appearance: none;
+      min-height: 52px;
+      min-width: 44px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease, opacity 140ms ease;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .controls button:hover:not(:disabled) {
+      background: var(--panel-hover);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+
+    .controls button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .controls button:focus-visible {
+      outline: 2.5px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .controls button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #btnPlayPause {
+      border-color: rgba(0, 229, 255, 0.55);
+    }
+
+    #btnMute[aria-pressed="false"] {
+      border-color: rgba(255, 209, 102, 0.65);
+    }
+
+    #btnRecord {
+      border-color: rgba(255, 77, 109, 0.65);
+      background: rgba(34, 12, 20, 0.92);
+    }
+
+    #btnRecord:hover:not(:disabled) {
+      background: rgba(54, 16, 28, 0.96);
+      border-color: var(--red);
+    }
+
+    #btnRecord.is-recording {
+      background: rgba(145, 20, 44, 0.94);
+      border-color: #FF8FA3;
+      color: #FFFFFF;
+      font-variant-numeric: tabular-nums;
+      min-width: 230px;
+    }
+
+    .rec-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      flex: 0 0 10px;
+    }
+
+    #btnRecord.is-recording .rec-dot {
+      background: #FFFFFF;
+      animation: recPulse 900ms ease-in-out infinite;
+    }
+
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        justify-content: flex-start;
+        gap: 8px;
+        padding:
+          max(0px, env(safe-area-inset-top, 0px))
+          max(0px, env(safe-area-inset-right, 0px))
+          max(10px, env(safe-area-inset-bottom, 0px))
+          max(0px, env(safe-area-inset-left, 0px));
+      }
+
+      canvas#simCanvas {
+        width: 100%;
+        max-height: min(100vh, calc(100dvh - 134px));
+      }
+
+      .controls {
+        padding: 0 8px;
+        gap: 8px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .controls button {
+        padding: 0 8px;
+        font-size: 14px;
+        min-height: 52px;
+      }
+
+      #btnRecord {
+        grid-column: 1 / -1;
+        min-width: 0;
+        width: 100%;
+      }
+    }
+
+    /* Accessible toast container */
+    .toast-region {
+      position: fixed;
+      inset: auto 12px max(16px, env(safe-area-inset-bottom, 0px)) 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .toast {
+      pointer-events: auto;
+      position: relative;
+      inset: auto;
+      margin: 0;
+      max-width: min(460px, calc(100vw - 24px));
+      padding: 12px 16px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(255, 209, 102, 0.7);
+      background: rgba(12, 16, 28, 0.96);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.35;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .toast[popover]:popover-open,
+    .toast.is-open {
+      display: flex;
+    }
+
+    @supports (transition-behavior: allow-discrete) {
+      .toast {
+        opacity: 0;
+        transform: translateY(10px);
+        transition: opacity 180ms ease, transform 180ms ease, display 180ms ease allow-discrete;
+        transition-behavior: allow-discrete;
+      }
+
+      .toast[popover]:popover-open,
+      .toast.is-open {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .toast-close {
+      appearance: none;
+      -webkit-appearance: none;
+      flex: 0 0 auto;
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .toast-close:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .controls button,
+      .toast {
+        transition: none;
+      }
+      #btnRecord.is-recording .rec-dot {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <canvas id="simCanvas" width="1080" height="1920" aria-label="One Turn Becomes Three: 36-tooth cyan gear driving a 12-tooth gold gear at a 3 to 1 speed ratio over a seamless 20-second loop.">
+      Interactive 36:12 gear ratio simulation: one turn of the 36-tooth gear produces three turns of the 12-tooth gear.
+    </canvas>
+  </main>
+
+  <div class="controls" role="toolbar" aria-label="Simulation controls">
+    <button type="button" id="btnPlayPause" aria-label="Pause simulation">Pause</button>
+    <button type="button" id="btnReplay" aria-label="Replay simulation from start">Replay</button>
+    <button type="button" id="btnMute" aria-pressed="true" aria-label="Unmute audio">Unmute</button>
+    <button type="button" id="btnRecord" aria-label="Record 20-second WebM video">
+      <span class="rec-dot" aria-hidden="true"></span>
+      <span id="btnRecordLabel">Record 20s WebM</span>
+    </button>
+  </div>
+
+  <div class="toast-region" role="region" aria-label="Notifications">
+    <p class="sr-only">Screen reader notifications</p>
+    <div id="liveRegion" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+    <div id="toast" class="toast" popover="manual" role="status">
+      <span id="toastText"></span>
+      <button type="button" class="toast-close" id="toastClose" popovertarget="toast" popovertargetaction="hide" aria-label="Dismiss notification">&times;</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Constants & Exact Kinematic / Geometry Spec
+      // ============================================================
+      const CANVAS_W = 1080;
+      const CANVAS_H = 1920;
+      const LOOP_DURATION = 20.0; // seconds
+
+      const M = 50 / 3;          // shared module ≈ 16.6667px
+      const ADDENDUM = 0.80 * M; // ≈ 13.3333px
+      const DEDENDUM = 1.05 * M; // = 17.50px
+
+      const GEAR_BIG = {
+        N: 36,
+        R: 300,
+        cx: 440,
+        cy: 1020,
+        color: '#00E5FF',
+        bodyFill: 'rgba(6, 14, 28, 0.92)',
+        hubStroke: 'rgba(0, 229, 255, 0.55)',
+        holeStroke: 'rgba(0, 229, 255, 0.40)',
+        holeCount: 5,
+        holeRadius: 42,
+        holeOrbitRatio: 0.62,
+        axleRadius: 18,
+        markerRadius: 20,
+        spriteSize: Math.ceil(2 * (300 + ADDENDUM) + 120) // 747
+      };
+
+      const GEAR_SMALL = {
+        N: 12,
+        R: 100,
+        cx: 840,
+        cy: 1020,
+        color: '#FFD166',
+        bodyFill: 'rgba(28, 20, 6, 0.92)',
+        hubStroke: 'rgba(255, 209, 102, 0.55)',
+        holeStroke: 'rgba(255, 209, 102, 0.40)',
+        holeCount: 3,
+        holeRadius: 16,
+        holeOrbitRatio: 0.60,
+        axleRadius: 12,
+        markerRadius: 14,
+        spriteSize: Math.ceil(2 * (100 + ADDENDUM) + 120) // 347
+      };
+
+      const MESH_X = 740;
+      const MESH_Y = 1020;
+
+      const OMEGA1 = (3 * Math.PI) / 10;          // +0.942478 rad/s (CW)
+      const THETA2_PHASE = (13 * Math.PI) / 12;   // 195° locks small-gear gap at (740, 1020)
+
+      const TOTAL_CLICKS = 108;
+      const CLICK_INTERVAL = LOOP_DURATION / TOTAL_CLICKS; // 20/108 ≈ 0.185185s
+      const CHORD_TIME = 19.92;
+      const SPARK_SIZE = 90;
+      const SPARK_DECAY_S = 0.160;
+      const GOLD_FLASH_MS = 180;
+
+      const FONT_SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+      const FONT_MONO = "ui-monospace, 'SF Mono', Consolas, monospace";
+
+      const SAFE_MAX_TEXT_W = 920; // x: 80..1000
+
+      // ============================================================
+      // 2. DOM References
+      // ============================================================
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const btnReplay = document.getElementById('btnReplay');
+      const btnMute = document.getElementById('btnMute');
+      const btnRecord = document.getElementById('btnRecord');
+      const btnRecordLabel = document.getElementById('btnRecordLabel');
+
+      const toastEl = document.getElementById('toast');
+      const toastTextEl = document.getElementById('toastText');
+      const toastCloseEl = document.getElementById('toastClose');
+      const liveRegionEl = document.getElementById('liveRegion');
+
+      // ============================================================
+      // 3. Easing Helpers
+      // ============================================================
+      function clamp01(x) {
+        return x < 0 ? 0 : x > 1 ? 1 : x;
+      }
+
+      function easeOutCubic(x) {
+        const t = clamp01(x);
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function easeInOutCubic(x) {
+        const t = clamp01(x);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function easeOutBack(x) {
+        const t = clamp01(x);
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function pulseScaleEnvelope(u, amplitude) {
+        // u in [0, 1] -> smooth 1.00 -> 1.00+amplitude -> 1.00 with easeOutBack punch
+        if (u <= 0 || u >= 1) return 1.0;
+        const peakAt = 0.45;
+        let k;
+        if (u < peakAt) {
+          k = easeOutBack(u / peakAt);
+        } else {
+          k = 1 - easeInOutCubic((u - peakAt) / (1 - peakAt));
+        }
+        return 1 + amplitude * k;
+      }
+
+      // ============================================================
+      // 4. Drawing Path Helpers (Offscreen + Fast Per-Frame)
+      // ============================================================
+      function createOffscreen(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+
+      function buildGearPath(targetCtx, N, R) {
+        const tau = (2 * Math.PI) / N;
+        const alphaR = 0.27 * tau;
+        const alphaT = 0.13 * tau;
+        const rRoot = R - DEDENDUM;
+        const rTip = R + ADDENDUM;
+
+        targetCtx.beginPath();
+        for (let i = 0; i < N; i++) {
+          const phi = i * tau;
+          const x0 = rRoot * Math.cos(phi - alphaR);
+          const y0 = rRoot * Math.sin(phi - alphaR);
+          if (i === 0) {
+            targetCtx.moveTo(x0, y0);
+          } else {
+            targetCtx.lineTo(x0, y0);
+          }
+          // Rising flank -> tip arc -> falling flank -> root arc to next tooth
+          targetCtx.lineTo(rTip * Math.cos(phi - alphaT), rTip * Math.sin(phi - alphaT));
+          targetCtx.arc(0, 0, rTip, phi - alphaT, phi + alphaT, false);
+          targetCtx.lineTo(rRoot * Math.cos(phi + alphaR), rRoot * Math.sin(phi + alphaR));
+          targetCtx.arc(0, 0, rRoot, phi + alphaR, phi + tau - alphaR, false);
+        }
+        targetCtx.closePath();
+      }
+
+      function buildSingleToothPath(targetCtx, N, R, index) {
+        const tau = (2 * Math.PI) / N;
+        const alphaR = 0.27 * tau;
+        const alphaT = 0.13 * tau;
+        const rRoot = R - DEDENDUM;
+        const rTip = R + ADDENDUM;
+        const phi = index * tau;
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(rRoot * Math.cos(phi - alphaR), rRoot * Math.sin(phi - alphaR));
+        targetCtx.lineTo(rTip * Math.cos(phi - alphaT), rTip * Math.sin(phi - alphaT));
+        targetCtx.arc(0, 0, rTip, phi - alphaT, phi + alphaT, false);
+        targetCtx.lineTo(rRoot * Math.cos(phi + alphaR), rRoot * Math.sin(phi + alphaR));
+        targetCtx.arc(0, 0, rRoot, phi + alphaR, phi - alphaR, true);
+        targetCtx.closePath();
+      }
+
+      function roundedRectPath(targetCtx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + rad, y);
+        targetCtx.arcTo(x + w, y, x + w, y + h, rad);
+        targetCtx.arcTo(x + w, y + h, x, y + h, rad);
+        targetCtx.arcTo(x, y + h, x, y, rad);
+        targetCtx.arcTo(x, y, x + w, y, rad);
+        targetCtx.closePath();
+      }
+
+      // ============================================================
+      // 5. One-Time Pre-Rendered Offscreen Sprites (Zero rAF shadowBlur)
+      // ============================================================
+      function prerenderBackground() {
+        const off = createOffscreen(CANVAS_W, CANVAS_H);
+        const octx = off.getContext('2d');
+        octx.fillStyle = '#000000';
+        octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        const grad = octx.createRadialGradient(540, 1020, 0, 540, 1020, 850);
+        grad.addColorStop(0, 'rgba(10, 18, 38, 0.55)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        octx.fillStyle = grad;
+        octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        return off;
+      }
+
+      function prerenderGearSprite(spec) {
+        const size = spec.spriteSize;
+        const half = size / 2;
+        const off = createOffscreen(size, size);
+        const octx = off.getContext('2d');
+
+        octx.save();
+        octx.translate(half, half);
+
+        // Main gear body dark fill
+        buildGearPath(octx, spec.N, spec.R);
+        octx.fillStyle = spec.bodyFill;
+        octx.fill();
+
+        // Neon outer stroke with double-pass glow (offscreen only)
+        octx.lineJoin = 'round';
+        octx.lineCap = 'round';
+        octx.strokeStyle = spec.color;
+        octx.lineWidth = 6;
+        octx.shadowColor = spec.color;
+        octx.shadowBlur = 28;
+        octx.stroke();
+        octx.stroke();
+
+        // Clear shadow for crisp interior details
+        octx.shadowBlur = 0;
+        octx.shadowColor = 'transparent';
+
+        // Dashed pitch circle
+        octx.save();
+        octx.beginPath();
+        octx.arc(0, 0, spec.R, 0, Math.PI * 2);
+        octx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+        octx.lineWidth = 2;
+        octx.setLineDash([10, 12]);
+        octx.stroke();
+        octx.restore();
+
+        // Circular lightening holes — offset by half-step so angle 0 (marker spoke) stays solid
+        const holeOrbit = spec.holeOrbitRatio * spec.R;
+        for (let j = 0; j < spec.holeCount; j++) {
+          const ang = ((j + 0.5) * 2 * Math.PI) / spec.holeCount;
+          const hx = holeOrbit * Math.cos(ang);
+          const hy = holeOrbit * Math.sin(ang);
+          octx.beginPath();
+          octx.arc(hx, hy, spec.holeRadius, 0, Math.PI * 2);
+          octx.fillStyle = '#000000';
+          octx.fill();
+          octx.strokeStyle = spec.holeStroke;
+          octx.lineWidth = 3;
+          octx.stroke();
+        }
+
+        // Inner hub ring
+        octx.beginPath();
+        octx.arc(0, 0, 0.32 * spec.R, 0, Math.PI * 2);
+        octx.strokeStyle = spec.hubStroke;
+        octx.lineWidth = 5;
+        octx.stroke();
+
+        // Marker Tooth 0 (solid white with neon outline)
+        buildSingleToothPath(octx, spec.N, spec.R, 0);
+        octx.fillStyle = '#FFFFFF';
+        octx.fill();
+        octx.save();
+        octx.shadowColor = spec.color;
+        octx.shadowBlur = 18;
+        octx.strokeStyle = spec.color;
+        octx.lineWidth = 4;
+        octx.stroke();
+        octx.restore();
+
+        // Glowing Marker Dot at (0.78R, 0)
+        const mx = 0.78 * spec.R;
+        octx.save();
+        const haloR = spec.markerRadius * 2.4;
+        const halo = octx.createRadialGradient(mx, 0, spec.markerRadius * 0.4, mx, 0, haloR);
+        halo.addColorStop(0, spec.color);
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        octx.globalAlpha = 0.75;
+        octx.fillStyle = halo;
+        octx.beginPath();
+        octx.arc(mx, 0, haloR, 0, Math.PI * 2);
+        octx.fill();
+        octx.globalAlpha = 1;
+
+        octx.shadowColor = spec.color;
+        octx.shadowBlur = 20;
+        octx.fillStyle = '#FFFFFF';
+        octx.beginPath();
+        octx.arc(mx, 0, spec.markerRadius, 0, Math.PI * 2);
+        octx.fill();
+        octx.lineWidth = 3;
+        octx.strokeStyle = spec.color;
+        octx.stroke();
+        octx.restore();
+
+        // Center axle dot (white fill, neon ring)
+        octx.beginPath();
+        octx.arc(0, 0, spec.axleRadius, 0, Math.PI * 2);
+        octx.fillStyle = '#FFFFFF';
+        octx.fill();
+        octx.strokeStyle = spec.color;
+        octx.lineWidth = 4;
+        octx.stroke();
+
+        octx.restore();
+        return off;
+      }
+
+      function prerenderSparkSprite() {
+        const off = createOffscreen(SPARK_SIZE, SPARK_SIZE);
+        const octx = off.getContext('2d');
+        const half = SPARK_SIZE / 2;
+        const grad = octx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0.0, 'rgba(255, 255, 255, 1)');
+        grad.addColorStop(0.24, 'rgba(255, 224, 130, 0.92)');
+        grad.addColorStop(0.55, 'rgba(255, 209, 102, 0.42)');
+        grad.addColorStop(1.0, 'rgba(255, 209, 102, 0)');
+        octx.fillStyle = grad;
+        octx.fillRect(0, 0, SPARK_SIZE, SPARK_SIZE);
+        return off;
+      }
+
+      function prerenderHooklineSprite() {
+        // Extra padding for cyan neon glow and scale pulse
+        const w = 1040;
+        const h = 210;
+        const off = createOffscreen(w, h);
+        const octx = off.getContext('2d');
+        const text = 'ONE TURN BECOMES THREE!';
+
+        octx.font = `900 84px ${FONT_SANS}`;
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        const measured = octx.measureText(text).width;
+        const fitScale = Math.min(1, SAFE_MAX_TEXT_W / measured);
+
+        octx.save();
+        octx.translate(w / 2, h / 2);
+        octx.scale(fitScale, fitScale);
+
+        octx.shadowColor = '#00E5FF';
+        octx.shadowBlur = 28;
+        octx.fillStyle = '#FFFFFF';
+        octx.fillText(text, 0, 0);
+        octx.shadowBlur = 14;
+        octx.fillText(text, 0, 0);
+        octx.restore();
+
+        return off;
+      }
+
+      function prerenderSubtitleSprite() {
+        const text = '36 TEETH  →  12 TEETH';
+        const tracking = 4.5;
+        const w = 960;
+        const h = 90;
+        const off = createOffscreen(w, h);
+        const octx = off.getContext('2d');
+
+        octx.font = `700 44px ${FONT_SANS}`;
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.fillStyle = '#8BE9FD';
+
+        const chars = Array.from(text);
+        const widths = chars.map((ch) => octx.measureText(ch).width);
+        const totalWidth = widths.reduce((sum, cw) => sum + cw, 0) + tracking * (chars.length - 1);
+        const fitScale = Math.min(1, SAFE_MAX_TEXT_W / totalWidth);
+
+        octx.save();
+        octx.translate(w / 2, h / 2);
+        octx.scale(fitScale, fitScale);
+
+        let x = -totalWidth / 2;
+        for (let i = 0; i < chars.length; i++) {
+          const cw = widths[i];
+          octx.fillText(chars[i], x + cw / 2, 0);
+          x += cw + tracking;
+        }
+        octx.restore();
+        return off;
+      }
+
+      const bgSprite = prerenderBackground();
+      const bigGearSprite = prerenderGearSprite(GEAR_BIG);
+      const smallGearSprite = prerenderGearSprite(GEAR_SMALL);
+      const sparkSprite = prerenderSparkSprite();
+      const hooklineSprite = prerenderHooklineSprite();
+      const subtitleSprite = prerenderSubtitleSprite();
+
+      // Pre-measure formula segments once at startup (single uniform scale inside x: 80..1000)
+      const FORMULA_FONT = `800 62px ${FONT_MONO}`;
+      const FORMULA_SEGMENTS = [
+        { text: 'ω₂ = ω₁ × N₁/N₂', color: '#FFFFFF', start: 0.8, key: 'c1' },
+        { text: ' = ω₁ × 36/12',   color: '#FFFFFF', start: 3.2, key: 'c2' },
+        { text: ' = ',              color: '#FFFFFF', start: 6.0, key: 'c3a' },
+        { text: '3 ×',              color: '#FFD166', start: 6.0, key: 'c3pop' },
+        { text: ' ω₁',              color: '#FFFFFF', start: 6.0, key: 'c3b' }
+      ];
+
+      function computeFormulaLayout() {
+        ctx.save();
+        ctx.font = FORMULA_FONT;
+        const widths = FORMULA_SEGMENTS.map((seg) => ctx.measureText(seg.text).width);
+        ctx.restore();
+        const totalWidth = widths.reduce((sum, w) => sum + w, 0);
+        const scale = Math.min(1, SAFE_MAX_TEXT_W / totalWidth);
+        let cursor = -totalWidth / 2;
+        const items = FORMULA_SEGMENTS.map((seg, i) => {
+          const w = widths[i];
+          const centerX = cursor + w / 2;
+          cursor += w;
+          return { ...seg, width: w, centerX };
+        });
+        return { scale, items };
+      }
+
+      const formulaLayout = computeFormulaLayout();
+
+      // ============================================================
+      // 6. WebAudio Synthesizer (100% Procedural, Dormant Until Gesture)
+      // ============================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let compressor = null;
+      let mediaStreamDest = null;
+      let isMuted = true;
+      let audioClickPanFlip = false;
+
+      function ensureAudioContext() {
+        if (audioCtx) return audioCtx;
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return null;
+
+        audioCtx = new AudioCtor();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = isMuted ? 0 : 0.9;
+
+        compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -18;
+        compressor.ratio.value = 4;
+
+        mediaStreamDest = audioCtx.createMediaStreamDestination();
+
+        masterGain.connect(compressor);
+        compressor.connect(audioCtx.destination);
+        compressor.connect(mediaStreamDest);
+        return audioCtx;
+      }
+
+      async function resumeAudioIfAllowed() {
+        const ac = ensureAudioContext();
+        if (!ac) return null;
+        if (ac.state === 'suspended') {
+          try {
+            await ac.resume();
+          } catch (_) {
+            // Browser rejected resume without gesture; ignore safely
+          }
+        }
+        return ac;
+      }
+
+      function setMuted(muted) {
+        isMuted = muted;
+        if (masterGain && audioCtx) {
+          masterGain.gain.setValueAtTime(isMuted ? 0 : 0.9, audioCtx.currentTime);
+        }
+        btnMute.setAttribute('aria-pressed', String(isMuted));
+        btnMute.setAttribute('aria-label', isMuted ? 'Unmute audio' : 'Mute audio');
+        btnMute.textContent = isMuted ? 'Unmute' : 'Mute';
+      }
+
+      function playToothClick(k) {
+        if (!audioCtx || audioCtx.state !== 'running') return;
+        if (isMuted && !isRecording) return;
+
+        const now = audioCtx.currentTime;
+        const semitones = Math.min(8, Math.floor(k / 12)) * 2;
+        const baseFreq = 1180 * Math.pow(2, semitones / 12);
+
+        const osc = audioCtx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * 1.6, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.018);
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(baseFreq * 2, now);
+        filter.Q.setValueAtTime(6, now);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.072);
+
+        let panner = null;
+        const panValue = audioClickPanFlip ? 0.15 : -0.15;
+        audioClickPanFlip = !audioClickPanFlip;
+
+        osc.connect(filter);
+        filter.connect(gain);
+        if (typeof audioCtx.createStereoPanner === 'function') {
+          panner = audioCtx.createStereoPanner();
+          panner.pan.setValueAtTime(panValue, now);
+          gain.connect(panner);
+          panner.connect(masterGain);
+        } else {
+          gain.connect(masterGain);
+        }
+
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            filter.disconnect();
+            gain.disconnect();
+            if (panner) panner.disconnect();
+          } catch (_) {}
+        };
+
+        osc.start(now);
+        osc.stop(now + 0.090);
+      }
+
+      function playFinalChord() {
+        if (!audioCtx || audioCtx.state !== 'running') return;
+        if (isMuted && !isRecording) return;
+
+        const now = audioCtx.currentTime;
+        const freqs = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+
+        const lowpass = audioCtx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.setValueAtTime(1200, now);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.060);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.460);
+
+        lowpass.connect(gain);
+        gain.connect(masterGain);
+
+        const oscs = freqs.map((f) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          osc.connect(lowpass);
+          osc.start(now);
+          osc.stop(now + 1.500);
+          return osc;
+        });
+
+        oscs[oscs.length - 1].onended = () => {
+          try {
+            oscs.forEach((o) => o.disconnect());
+            lowpass.disconnect();
+            gain.disconnect();
+          } catch (_) {}
+        };
+      }
+
+      // ============================================================
+      // 7. Toast Helper (Accessible Popover + Live Region Fallback)
+      // ============================================================
+      let toastTimer = null;
+
+      function hideToast() {
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        if (typeof toastEl.hidePopover === 'function') {
+          try {
+            if (toastEl.matches(':popover-open')) toastEl.hidePopover();
+          } catch (_) {}
+        }
+        toastEl.classList.remove('is-open');
+      }
+
+      function showToast(message) {
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        toastTextEl.textContent = message;
+
+        if (typeof toastEl.ariaNotify === 'function') {
+          toastEl.ariaNotify(message);
+        } else {
+          liveRegionEl.textContent = '';
+          requestAnimationFrame(() => {
+            liveRegionEl.textContent = message;
+          });
+        }
+
+        if (typeof toastEl.showPopover === 'function') {
+          try {
+            if (!toastEl.matches(':popover-open')) toastEl.showPopover();
+          } catch (_) {
+            toastEl.classList.add('is-open');
+          }
+        } else {
+          toastEl.classList.add('is-open');
+        }
+
+        toastTimer = setTimeout(() => {
+          if (!toastEl.contains(document.activeElement)) {
+            hideToast();
+          }
+        }, 5500);
+      }
+
+      toastCloseEl.addEventListener('click', () => {
+        hideToast();
+        btnRecord.focus();
+      });
+
+      // ============================================================
+      // 8. Simulation State & Loop
+      // ============================================================
+      let isPlaying = true;
+      let isRecording = false;
+      let simStartPerf = performance.now();
+      let pausedElapsed = 0;
+      let prevSimTime = -1;
+      let simTime = 0;
+
+      let nextClickIndex = 0;
+      let chordPlayedThisCycle = false;
+      let lastSmallTurnInt = 0;
+      let lastClickPerfTime = -Infinity;
+      let lastGoldFlashPerfTime = -Infinity;
+
+      let mediaRecorder = null;
+      let recordChunks = [];
+      let recordStartPerf = 0;
+      let recordMimeType = 'video/webm';
+      let recordVideoStream = null;
+      let rafId = null;
+
+      function resetSimulationState(now) {
+        simStartPerf = now;
+        pausedElapsed = 0;
+        simTime = 0;
+        prevSimTime = -1;
+        nextClickIndex = 0;
+        chordPlayedThisCycle = false;
+        lastSmallTurnInt = 0;
+        lastClickPerfTime = -Infinity;
+        lastGoldFlashPerfTime = -Infinity;
+        audioClickPanFlip = false;
+      }
+
+      function processEvents(t, now) {
+        // Detect seamless loop wrap (20s -> 0s)
+        if (prevSimTime >= 0 && t < prevSimTime) {
+          // Finish any tail click right before wrap? Never fire k=108.
+          // Wrap completed small turn 9.0 -> flash gold pill stroke
+          lastGoldFlashPerfTime = now;
+          nextClickIndex = 0;
+          chordPlayedThisCycle = false;
+          lastSmallTurnInt = 0;
+        }
+
+        // Fire scheduled tooth clicks k = 0..107
+        let firedThisFrame = 0;
+        let lastFiredK = -1;
+        while (nextClickIndex < TOTAL_CLICKS && t >= nextClickIndex * CLICK_INTERVAL) {
+          lastFiredK = nextClickIndex;
+          firedThisFrame++;
+          nextClickIndex++;
+        }
+        if (firedThisFrame > 0) {
+          lastClickPerfTime = now;
+          // Guard against tab-background burst: play only the most recent tooth click
+          playToothClick(lastFiredK);
+        }
+
+        // Detect integer crossings of smallTurns (1.0, 2.0, ..., 8.0; 9.0 fires on wrap)
+        const currentSmallInt = Math.floor((9 * t) / LOOP_DURATION + 1e-6);
+        if (currentSmallInt > lastSmallTurnInt && currentSmallInt >= 1) {
+          lastGoldFlashPerfTime = now;
+          lastSmallTurnInt = currentSmallInt;
+        }
+
+        // Final chord once per cycle at t = 19.92s
+        if (!chordPlayedThisCycle && t >= CHORD_TIME) {
+          chordPlayedThisCycle = true;
+          playFinalChord();
+        }
+
+        prevSimTime = t;
+      }
+
+      // ============================================================
+      // 9. Per-Frame Render (Zero shadowBlur, Zero Gradients, Zero Path Gear Builds)
+      // ============================================================
+      function drawCounterPill(cx, cy, label, valueText, strokeColor, valueColor) {
+        const w = 460;
+        const h = 150;
+        const x = cx - w / 2;
+        const y = cy - h / 2;
+
+        roundedRectPath(ctx, x, y, w, h, 28);
+        ctx.fillStyle = 'rgba(8, 12, 24, 0.85)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = strokeColor;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 36px ${FONT_SANS}`;
+        ctx.fillStyle = '#A8C7FA';
+        ctx.fillText(label, cx, 1485);
+
+        ctx.font = `900 84px ${FONT_SANS}`;
+        ctx.fillStyle = valueColor;
+        ctx.fillText(valueText, cx, 1555);
+      }
+
+      function drawFormula(t) {
+        if (t < 0.8) return;
+
+        const loopFadeOut = t >= 19.6 ? clamp01(1 - (t - 19.6) / 0.4) : 1;
+        if (loopFadeOut <= 0.001) return;
+
+        ctx.save();
+        ctx.translate(540, 480);
+        ctx.scale(formulaLayout.scale, formulaLayout.scale);
+        ctx.font = FORMULA_FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < formulaLayout.items.length; i++) {
+          const item = formulaLayout.items[i];
+          if (t < item.start) continue;
+
+          const localT = t - item.start;
+          const p = clamp01(localT / 0.4);
+          const eased = easeOutCubic(p);
+          const slideY = 24 * (1 - eased);
+          const alpha = eased * loopFadeOut;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = item.color;
+
+          if (item.key === 'c3pop') {
+            const popScale = localT < 0.35 ? pulseScaleEnvelope(localT / 0.35, 0.25) : 1.0;
+            ctx.translate(item.centerX, slideY);
+            ctx.scale(popScale, popScale);
+            ctx.fillText(item.text, 0, 0);
+          } else {
+            ctx.fillText(item.text, item.centerX, slideY);
+          }
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function renderFrame(t, now) {
+        // 1. Pre-rendered background + radial vignette
+        ctx.drawImage(bgSprite, 0, 0);
+
+        // 2. Hookline (pre-rendered with cyan glow; scale pulse 1.00 -> 1.04 -> 1.00)
+        let hookScale = 1.0;
+        if (t <= 0.6) {
+          hookScale = pulseScaleEnvelope(t / 0.6, 0.04);
+        } else if (t >= 19.4) {
+          hookScale = pulseScaleEnvelope((t - 19.4) / 0.6, 0.04);
+        }
+        ctx.save();
+        ctx.translate(540, 250);
+        if (hookScale !== 1.0) ctx.scale(hookScale, hookScale);
+        ctx.drawImage(hooklineSprite, -hooklineSprite.width / 2, -hooklineSprite.height / 2);
+        ctx.restore();
+
+        // 3. Subtitle (pre-rendered with manual tracking)
+        ctx.drawImage(subtitleSprite, 540 - subtitleSprite.width / 2, 340 - subtitleSprite.height / 2);
+
+        // 4. Formula build-up
+        drawFormula(t);
+
+        // 5. Exact kinematics — rotate & blit pre-rendered gear sprites
+        const theta1 = OMEGA1 * t;
+        const theta2 = THETA2_PHASE - 3 * theta1;
+
+        ctx.save();
+        ctx.translate(GEAR_BIG.cx, GEAR_BIG.cy);
+        ctx.rotate(theta1);
+        ctx.drawImage(bigGearSprite, -GEAR_BIG.spriteSize / 2, -GEAR_BIG.spriteSize / 2);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(GEAR_SMALL.cx, GEAR_SMALL.cy);
+        ctx.rotate(theta2);
+        ctx.drawImage(smallGearSprite, -GEAR_SMALL.spriteSize / 2, -GEAR_SMALL.spriteSize / 2);
+        ctx.restore();
+
+        // 6. Mesh spark sprite at (740, 1020)
+        let sparkScale = 0.55;
+        let sparkAlpha = 0.15;
+        if (lastClickPerfTime >= 0) {
+          const dtClick = Math.max(0, (now - lastClickPerfTime) / 1000);
+          const env = Math.exp((-4.0 * dtClick) / SPARK_DECAY_S);
+          sparkScale = 0.55 + (1.35 - 0.55) * env;
+          sparkAlpha = 0.15 + (0.95 - 0.15) * env;
+        }
+        const drawSpark = SPARK_SIZE * sparkScale;
+        ctx.save();
+        ctx.globalAlpha = sparkAlpha;
+        ctx.drawImage(sparkSprite, MESH_X - drawSpark / 2, MESH_Y - drawSpark / 2, drawSpark, drawSpark);
+        ctx.restore();
+
+        // 7. Counters
+        const bigTurns = ((3 * t) / LOOP_DURATION).toFixed(1);
+        const smallTurns = ((9 * t) / LOOP_DURATION).toFixed(1);
+
+        const flashElapsed = now - lastGoldFlashPerfTime;
+        const goldStroke = (lastGoldFlashPerfTime >= 0 && flashElapsed >= 0 && flashElapsed < GOLD_FLASH_MS)
+          ? '#FFFFFF'
+          : '#FFD166';
+
+        drawCounterPill(300, 1520, 'BIG TURNS', bigTurns, '#00E5FF', '#00E5FF');
+        drawCounterPill(780, 1520, 'SMALL TURNS', smallTurns, goldStroke, '#FFD166');
+
+        // 8. Watermark
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `600 38px ${FONT_SANS}`;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.fillText('@proofluxlab', 540, 1660);
+      }
+
+      function tick(now) {
+        if (isRecording) {
+          const elapsed = (now - recordStartPerf) / 1000;
+          if (elapsed >= LOOP_DURATION) {
+            simTime = 19.9999;
+            processEvents(simTime, now);
+            renderFrame(simTime, now);
+            btnRecordLabel.textContent = 'Recording 20.0s / 20.0s';
+            stopRecording();
+          } else {
+            simTime = elapsed;
+            processEvents(simTime, now);
+            renderFrame(simTime, now);
+            const padded = elapsed.toFixed(1).padStart(4, '0');
+            btnRecordLabel.textContent = `Recording ${padded}s / 20.0s`;
+          }
+        } else if (isPlaying) {
+          const elapsedTotal = (now - simStartPerf) / 1000;
+          simTime = elapsedTotal % LOOP_DURATION;
+          processEvents(simTime, now);
+          renderFrame(simTime, now);
+        } else {
+          renderFrame(simTime, now);
+        }
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ============================================================
+      // 10. Controls & WebM Recorder
+      // ============================================================
+      function updatePlayPauseUI() {
+        btnPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+        btnPlayPause.setAttribute('aria-label', isPlaying ? 'Pause simulation' : 'Play simulation');
+      }
+
+      btnPlayPause.addEventListener('click', () => {
+        if (isRecording) return;
+        const now = performance.now();
+        if (isPlaying) {
+          pausedElapsed = ((now - simStartPerf) / 1000) % LOOP_DURATION;
+          simTime = pausedElapsed;
+          isPlaying = false;
+        } else {
+          simStartPerf = now - pausedElapsed * 1000;
+          isPlaying = true;
+        }
+        updatePlayPauseUI();
+      });
+
+      btnReplay.addEventListener('click', () => {
+        if (isRecording) return;
+        const now = performance.now();
+        resetSimulationState(now);
+        isPlaying = true;
+        updatePlayPauseUI();
+        processEvents(0, now);
+        renderFrame(0, now);
+      });
+
+      btnMute.addEventListener('click', async () => {
+        if (isRecording) return;
+        await resumeAudioIfAllowed();
+        setMuted(!isMuted);
+      });
+
+      function pickSupportedMime() {
+        if (typeof window.MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
+          return null;
+        }
+        const candidates = [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+          'video/mp4'
+        ];
+        for (const mime of candidates) {
+          if (MediaRecorder.isTypeSupported(mime)) {
+            return mime;
+          }
+        }
+        return null;
+      }
+
+      function stopRecording() {
+        if (!isRecording) return;
+        isRecording = false;
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          try {
+            mediaRecorder.stop();
+          } catch (_) {}
+        }
+      }
+
+      function finalizeRecordingUI() {
+        btnRecord.classList.remove('is-recording');
+        btnRecord.disabled = false;
+        btnRecordLabel.textContent = 'Record 20s WebM';
+        btnPlayPause.disabled = false;
+        btnReplay.disabled = false;
+        btnMute.disabled = false;
+        updatePlayPauseUI();
+      }
+
+      btnRecord.addEventListener('click', async () => {
+        if (isRecording) return;
+
+        const mime = pickSupportedMime();
+        if (!mime) {
+          showToast('Recording not supported in this browser — try Chrome.');
+          return;
+        }
+
+        // Unlock/resume AudioContext & unmute for capture
+        const ac = await resumeAudioIfAllowed();
+        setMuted(false);
+
+        const now = performance.now();
+        resetSimulationState(now);
+        isPlaying = true;
+        updatePlayPauseUI();
+
+        // Capture 60 fps canvas + WebAudio stream
+        const videoStream = canvas.captureStream(60);
+        recordVideoStream = videoStream;
+        const tracks = [...videoStream.getVideoTracks()];
+        if (ac && mediaStreamDest) {
+          tracks.push(...mediaStreamDest.stream.getAudioTracks());
+        }
+        const combinedStream = new MediaStream(tracks);
+
+        recordChunks = [];
+        recordMimeType = mime;
+
+        try {
+          mediaRecorder = new MediaRecorder(combinedStream, {
+            mimeType: mime,
+            videoBitsPerSecond: 12_000_000,
+            audioBitsPerSecond: 192_000
+          });
+        } catch (_) {
+          try {
+            mediaRecorder = new MediaRecorder(combinedStream, { mimeType: mime });
+          } catch (err) {
+            videoStream.getTracks().forEach((tr) => tr.stop());
+            recordVideoStream = null;
+            showToast('Recording not supported in this browser — try Chrome.');
+            return;
+          }
+        }
+
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            recordChunks.push(ev.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          if (recordVideoStream) {
+            recordVideoStream.getTracks().forEach((tr) => tr.stop());
+            recordVideoStream = null;
+          }
+
+          const blob = new Blob(recordChunks, { type: recordMimeType });
+          recordChunks = [];
+          const ext = recordMimeType.includes('mp4') ? 'mp4' : 'webm';
+          const filename = `one_turn_becomes_three_1080x1920.${ext}`;
+          const url = URL.createObjectURL(blob);
+
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+          finalizeRecordingUI();
+          showToast(`Saved ${filename}`);
+
+          // Continue looping smoothly after export
+          const resumeNow = performance.now();
+          resetSimulationState(resumeNow);
+          isPlaying = true;
+          updatePlayPauseUI();
+        };
+
+        mediaRecorder.onerror = () => {
+          isRecording = false;
+          if (recordVideoStream) {
+            recordVideoStream.getTracks().forEach((tr) => tr.stop());
+            recordVideoStream = null;
+          }
+          finalizeRecordingUI();
+          showToast('Recording failed — please try again in Chrome.');
+        };
+
+        isRecording = true;
+        btnPlayPause.disabled = true;
+        btnReplay.disabled = true;
+        btnMute.disabled = true;
+        btnRecord.disabled = true;
+        btnRecord.classList.add('is-recording');
+        btnRecordLabel.textContent = 'Recording 00.0s / 20.0s';
+
+        // Render frame 0 before starting recorder so frame 0 is exact
+        processEvents(0, now);
+        renderFrame(0, now);
+        recordStartPerf = now;
+        mediaRecorder.start(250);
+      });
+
+      // Boot: draw frame 0 immediately & begin rAF loop
+      const bootNow = performance.now();
+      resetSimulationState(bootNow);
+      processEvents(0, bootNow);
+      renderFrame(0, bootNow);
+      rafId = requestAnimationFrame(tick);
+
+      window.addEventListener('beforeunload', () => {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        if (recordVideoStream) {
+          recordVideoStream.getTracks().forEach((tr) => tr.stop());
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
