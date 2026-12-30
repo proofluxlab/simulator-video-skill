@@ -64,6 +64,7 @@ simulator-video-skill/
 | [Domino Chain](examples/domino-chain.md) | Topple | 11 s | "Wait for the bell" |
 | [Pendulum Wave](examples/pendulum-wave.md) ([simulator](examples/pendulum-wave.html)) | Swing / sync | 30 s | "They sync at second 30!" |
 | [Binary Merge](examples/binary-merge.md) ([simulator](examples/binary-merge.html)) | Merge | 20 s | "16 circles become 1!" |
+| [One Turn Becomes Three](examples/one-turn-becomes-three.md) ([simulator](examples/one-turn-becomes-three.html)) | Spin | 20 s | "One turn becomes three!" |
 
 Each example includes the concept, a ready-to-paste agent prompt, scene
 parameters, capture settings, and a caption pack.
