@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Every Cut Adds More — 5 Cuts, 16 Pieces</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    color: #e8fbff;
+    font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+
+  .stage-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  canvas#stage {
+    display: block;
+    aspect-ratio: 9 / 16;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    background: #000000;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px rgba(48, 224, 255, 0.14), 0 14px 48px rgba(0, 0, 0, 0.85);
+    touch-action: manipulation;
+  }
+
+  .controls {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 600px;
+    padding: 2px 4px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(56, 232, 255, 0.38);
+    background: rgba(14, 24, 34, 0.94);
+    color: #eafcff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    min-height: 44px;
+    min-width: 82px;
+    padding: 0 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease, opacity 140ms ease;
+    touch-action: manipulation;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: rgba(24, 46, 62, 0.98);
+    border-color: rgba(88, 244, 255, 0.8);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:focus-visible {
+    outline: 2px solid #22f3ff;
+    outline-offset: 2px;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-rec {
+    border-color: rgba(255, 92, 112, 0.55);
+    color: #ffd6dc;
+  }
+
+  .btn-rec:hover:not(:disabled) {
+    background: rgba(64, 18, 28, 0.95);
+    border-color: rgba(255, 112, 132, 0.9);
+  }
+
+  .rec-badge {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(60, 10, 18, 0.92);
+    border: 1px solid rgba(255, 74, 96, 0.65);
+    color: #ffccd3;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rec-badge.active {
+    display: inline-flex;
+  }
+
+  .rec-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ff3b57;
+    animation: recPulse 900ms ease-in-out infinite;
+  }
+
+  @keyframes recPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.85); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rec-dot { animation: none; }
+    .btn { transition: none; }
+  }
+
+  @media (max-width: 460px) {
+    .btn {
+      font-size: 13px;
+      min-width: 72px;
+      padding: 0 12px;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="stage-wrap">
+    <canvas id="stage" aria-label="Every Cut Adds More — 5 Cuts, 16 Pieces math animation"></canvas>
+  </div>
+  <nav class="controls" aria-label="Playback and recording controls">
+    <button id="btnPlay" class="btn" type="button" title="Space">Pause</button>
+    <button id="btnReplay" class="btn" type="button" title="R">Replay</button>
+    <button id="btnMute" class="btn" type="button" title="M">Mute</button>
+    <button id="btnRecord" class="btn btn-rec" type="button">Record 20s</button>
+    <span id="recBadge" class="rec-badge" role="status" aria-live="polite">
+      <span class="rec-dot" aria-hidden="true"></span>
+      <span id="recTime">REC 0.0s</span>
+    </span>
+  </nav>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==========================================================================
+   * 1. CONFIG — All dimensions, timings, palette, layout, and audio constants
+   * ========================================================================== */
+  const CONFIG = {
+    LOGICAL_W: 1080,
+    LOGICAL_H: 1920,
+    MAX_DPR: 2,
+    MAX_DT: 0.1,
+
+    // Disk & pentagram cut geometry
+    CX: 540,
+    CY: 980,
+    R: 360,
+    CUT_DIST: 70,
+    CUT_COUNT: 5,
+    CUT_ORDER: [0, 2, 4, 1, 3], // Every second side around the pentagram
+    DISK_SEGMENTS: 256,
+    EXPECTED_COUNTS: [1, 2, 4, 7, 11, 16],
+
+    // Timeline (seconds, seamless 20.0 s loop)
+    LOOP_DURATION: 20.0,
+    PULSE_PERIOD: 4.0, // Divides LOOP_DURATION evenly -> identical phase at t=0 and t=20
+    PULSE_AMP: 0.004,  // Scale spans 1.000 .. 1.008
+    PULSE_FADE_OUT_START: 1.60,
+    PULSE_FADE_OUT_END: 1.98,
+    PULSE_FADE_IN_START: 18.50,
+    PULSE_FADE_IN_END: 19.00,
+
+    CUT_STARTS: [2.0, 4.6, 7.2, 9.8, 12.4],
+    SWEEP_DUR: 0.45,
+    FLASH_DUR: 0.24,
+    SEPARATE_DUR: 0.80,
+    BADGE_DUR: 0.90,
+    COUNTER_POP_DUR: 0.30,
+    OFFSET_TARGETS: [0, 3, 6, 9, 12, 14], // Total px offset from disk center per stage
+
+    HOLD_START: 12.85,
+    HOLD_END: 16.50,
+    FORMULA2_IN_START: 12.95,
+    FORMULA2_IN_DUR: 0.50,
+    UNWIND_START: 16.50,
+    UNWIND_END: 18.50,
+    UNWIND_STEP_DUR: 0.40, // 5 cuts * 0.40 s = 2.00 s (16.50 -> 18.50)
+
+    // HUD layout (logical 1080x1920 px; disk occupies y 620..1340)
+    HOOK_Y: 150,
+    SUBTITLE_Y: 225,
+    COUNTERS_Y: 330,
+    BADGE_Y_START: 548,
+    BADGE_Y_RISE: 44,
+    FORMULA1_Y: 1515,
+    FORMULA2_Y: 1572,
+    SEQUENCE_Y: 1652,
+    WATERMARK_Y: 1855,
+    WATERMARK_TEXT: '@proofluxlab',
+    HOOK_PARTS: ['5 CUTS, ', '16', ' PIECES!'],
+    SUBTITLE_TEXT: 'EVERY CUT ADDS MORE',
+    FORMULA2_TEXT: 'p = n(n+1)/2 + 1',
+    SEQUENCE_NUMS: [1, 2, 4, 7, 11, 16],
+
+    // Font stacks (system only, offline safe)
+    FONT_CONDENSED: '"Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif',
+    FONT_MAIN: '"Arial Narrow", "Helvetica Neue", Arial, sans-serif',
+
+    // Visual colors
+    BG: '#000000',
+    CYAN: '#22f3ff',
+    CYAN_SOFT: '#8ef2ff',
+    CYAN_DIM: 'rgba(34, 243, 255, 0.28)',
+    WHITE: '#f4fdff',
+    AMBER: '#ffbe2e',
+    AMBER_CORE: '#fff0a6',
+    DIM_TEXT: '#546170',
+
+    // 16 distinct saturated neon RGB colors (index 0 matches uncut cyan-teal core)
+    PALETTE: [
+      [0, 207, 232],   // 0: cyan-teal (base core)
+      [255, 38, 132],  // 1: hot magenta (+1)
+      [102, 240, 32],  // 2: neon lime (+2)
+      [255, 179, 0],   // 3: vivid amber (+2)
+      [154, 76, 255],  // 4: electric violet (+3)
+      [255, 64, 54],   // 5: coral red (+3)
+      [0, 242, 173],   // 6: aqua mint (+3)
+      [46, 133, 255],  // 7: bright azure (+4)
+      [245, 230, 37],  // 8: solar yellow (+4)
+      [238, 61, 245],  // 9: orchid fuchsia (+4)
+      [255, 114, 20],  // 10: tangerine (+4)
+      [20, 212, 100],  // 11: emerald (+5)
+      [92, 97, 255],   // 12: electric indigo (+5)
+      [196, 242, 24],  // 13: chartreuse (+5)
+      [255, 102, 163], // 14: neon rose (+5)
+      [53, 191, 255],  // 15: sky cerulean (+5)
+    ],
+
+    // Audio synthesis (Web Audio API, created only after user gesture)
+    AUDIO_MASTER_GAIN: 0.5,
+    AUDIO_PITCHES: [523, 587, 659, 784, 880], // C5, D5, E5, G5, A5
+    AUDIO_CHORD_5: [880, 1108, 1318],         // Soft A major shimmer on cut 5
+    AUDIO_WHOOSH_START_HZ: 400,
+    AUDIO_WHOOSH_END_HZ: 2400,
+    AUDIO_WHOOSH_DUR: 0.18,
+    AUDIO_PING_DECAY: 0.35,
+    AUDIO_CHORD_DECAY: 0.80,
+
+    // Deterministic recording settings
+    REC_MIME_TYPES: [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+      '',
+    ],
+    REC_FILENAME: 'every-cut-adds-more.webm',
+  };
+
+  const TWO_PI = Math.PI * 2;
+  const DEG_TO_RAD = Math.PI / 180;
+  const CUT_ENDS = CONFIG.CUT_STARTS.map(s => s + CONFIG.SWEEP_DUR);
+
+  /* ==========================================================================
+   * 2. GEOMETRY — Pentagram lines, verification, Sutherland-Hodgman clipping,
+   *    stable color identity tree, Path2D & gradient caches, offscreen glows
+   * ==========================================================================
+   * Numeric verification (pentagram arrangement, C=(540,980), R=360, d=70):
+   *   Normal angles theta_j = -90deg + 72deg*j (j=0..4):
+   *     j=0: -90deg, j=1: -18deg, j=2: +54deg, j=3: +126deg, j=4: +198deg
+   *   Cut order: j = 0, 2, 4, 1, 3 (every second side).
+   *   Pairwise intersections (C(5,2) = 10 pairs):
+   *     - Inner pentagon (5 pairs, |dtheta|=72deg): dist = 70 / cos(36deg) = 86.52 px < 360
+   *     - Outer star tips (5 pairs, |dtheta|=144deg): dist = 70 / cos(72deg) = 226.52 px < 360
+   *     - Non-parallel: min |n_a x n_b| = |sin(144deg)| = 0.5878 > 0
+   *     - Non-concurrent: 10 distinct points, min separation = 101.72 px > 0
+   *   Exact values are also recomputed and verified at load time below.
+   */
+
+  function buildCutLines() {
+    const lines = [];
+    for (let i = 0; i < CONFIG.CUT_COUNT; i++) {
+      const j = CONFIG.CUT_ORDER[i];
+      const deg = -90 + 72 * j;
+      const rad = deg * DEG_TO_RAD;
+      const nx = Math.cos(rad);
+      const ny = Math.sin(rad);
+      const d = CONFIG.CUT_DIST;
+      // Tangent direction along the chord inside the disk
+      const tx = -ny;
+      const ty = nx;
+      const halfChord = Math.sqrt(CONFIG.R * CONFIG.R - d * d);
+      const mx = CONFIG.CX + nx * d;
+      const my = CONFIG.CY + ny * d;
+      // Chord endpoints A -> B for blade sweep
+      const ax = mx - tx * halfChord;
+      const ay = my - ty * halfChord;
+      const bx = mx + tx * halfChord;
+      const by = my + ty * halfChord;
+      lines.push({
+        orderIndex: i,
+        j,
+        deg,
+        nx,
+        ny,
+        d,
+        tx,
+        ty,
+        mx,
+        my,
+        halfChord,
+        ax,
+        ay,
+        bx,
+        by,
+      });
+    }
+    return lines;
+  }
+
+  function verifyGeometry(lines) {
+    let minCross = Infinity;
+    let minDist = Infinity;
+    let maxDist = -Infinity;
+    const intersections = [];
+
+    for (let a = 0; a < lines.length; a++) {
+      for (let b = a + 1; b < lines.length; b++) {
+        const L1 = lines[a];
+        const L2 = lines[b];
+        const det = L1.nx * L2.ny - L1.ny * L2.nx;
+        const absDet = Math.abs(det);
+        if (absDet < minCross) minCross = absDet;
+        const dx = (L1.d * L2.ny - L2.d * L1.ny) / det;
+        const dy = (L1.nx * L2.d - L2.nx * L1.d) / det;
+        const dist = Math.hypot(dx, dy);
+        if (dist < minDist) minDist = dist;
+        if (dist > maxDist) maxDist = dist;
+        intersections.push({ a, b, x: CONFIG.CX + dx, y: CONFIG.CY + dy, dist });
+      }
+    }
+
+    let minPtSep = Infinity;
+    for (let i = 0; i < intersections.length; i++) {
+      for (let k = i + 1; k < intersections.length; k++) {
+        const sep = Math.hypot(
+          intersections[i].x - intersections[k].x,
+          intersections[i].y - intersections[k].y
+        );
+        if (sep < minPtSep) minPtSep = sep;
+      }
+    }
+
+    const report = {
+      intersectionCount: intersections.length,
+      minCross: Number(minCross.toFixed(6)),
+      minDistFromCenter: Number(minDist.toFixed(2)),
+      maxDistFromCenter: Number(maxDist.toFixed(2)),
+      minPointSeparation: Number(minPtSep.toFixed(2)),
+      allInsideDisk: maxDist < CONFIG.R,
+      noneParallel: minCross > 1e-6,
+      noneConcurrent: minPtSep > 1e-3,
+    };
+
+    if (!report.allInsideDisk || !report.noneParallel || !report.noneConcurrent || intersections.length !== 10) {
+      throw new Error('Geometry verification failed: ' + JSON.stringify(report));
+    }
+    console.debug('[every-cut] Geometry verified:', report);
+    return report;
+  }
+
+  function makeDiskPolygon(segments) {
+    const pts = [];
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * TWO_PI;
+      pts.push({
+        x: CONFIG.CX + CONFIG.R * Math.cos(a),
+        y: CONFIG.CY + CONFIG.R * Math.sin(a),
+      });
+    }
+    return pts;
+  }
+
+  // Sutherland-Hodgman polygon clip against half-plane:
+  //   sign * (line.nx * (x - CX) + line.ny * (y - CY) - line.d) >= 0
+  function clipPolygonHalfPlane(poly, line, sign) {
+    const n = poly.length;
+    if (n === 0) return [];
+    const out = [];
+    const EPS = 1e-9;
+
+    const evalDist = p => sign * (line.nx * (p.x - CONFIG.CX) + line.ny * (p.y - CONFIG.CY) - line.d);
+
+    let prev = poly[n - 1];
+    let prevD = evalDist(prev);
+    let prevIn = prevD >= -EPS;
+
+    for (let i = 0; i < n; i++) {
+      const curr = poly[i];
+      const currD = evalDist(curr);
+      const currIn = currD >= -EPS;
+
+      if (currIn !== prevIn) {
+        const denom = prevD - currD;
+        if (Math.abs(denom) > 1e-12) {
+          const frac = prevD / denom;
+          out.push({
+            x: prev.x + (curr.x - prev.x) * frac,
+            y: prev.y + (curr.y - prev.y) * frac,
+          });
+        }
+      }
+      if (currIn) {
+        out.push(curr);
+      }
+
+      prev = curr;
+      prevD = currD;
+      prevIn = currIn;
+    }
+
+    return out;
+  }
+
+  function polygonMetrics(poly) {
+    const n = poly.length;
+    if (n < 3) return { area: 0, cx: CONFIG.CX, cy: CONFIG.CY, maxRadius: 0 };
+    let twiceArea = 0;
+    let cxSum = 0;
+    let cySum = 0;
+    for (let i = 0; i < n; i++) {
+      const p0 = poly[i];
+      const p1 = poly[(i + 1) % n];
+      const cross = p0.x * p1.y - p1.x * p0.y;
+      twiceArea += cross;
+      cxSum += (p0.x + p1.x) * cross;
+      cySum += (p0.y + p1.y) * cross;
+    }
+    const area = Math.abs(twiceArea) * 0.5;
+    if (area < 1e-6) return { area: 0, cx: CONFIG.CX, cy: CONFIG.CY, maxRadius: 0 };
+    const inv = 1 / (3 * twiceArea);
+    const cx = cxSum * inv;
+    const cy = cySum * inv;
+    let maxR = 0;
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot(poly[i].x - cx, poly[i].y - cy);
+      if (d > maxR) maxR = d;
+    }
+    return { area, cx, cy, maxRadius: Math.max(maxR, 18) };
+  }
+
+  function polyToPath2D(poly) {
+    const path = new Path2D();
+    path.moveTo(poly[0].x, poly[0].y);
+    for (let i = 1; i < poly.length; i++) {
+      path.lineTo(poly[i].x, poly[i].y);
+    }
+    path.closePath();
+    return path;
+  }
+
+  function rgbaStr(rgb, alpha) {
+    return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
+  }
+
+  function brightenRgb(rgb, factor) {
+    return [
+      Math.min(255, Math.round(rgb[0] + (255 - rgb[0]) * factor)),
+      Math.min(255, Math.round(rgb[1] + (255 - rgb[1]) * factor)),
+      Math.min(255, Math.round(rgb[2] + (255 - rgb[2]) * factor)),
+    ];
+  }
+
+  function darkenRgb(rgb, factor) {
+    return [
+      Math.round(rgb[0] * factor),
+      Math.round(rgb[1] * factor),
+      Math.round(rgb[2] * factor),
+    ];
+  }
+
+  function makePieceGradient(ctx, cx, cy, maxRadius, rgb) {
+    const hi = brightenRgb(rgb, 0.22);
+    const lo = darkenRgb(rgb, 0.56);
+    const grad = ctx.createRadialGradient(
+      cx - maxRadius * 0.14,
+      cy - maxRadius * 0.14,
+      maxRadius * 0.06,
+      cx,
+      cy,
+      maxRadius * 1.12
+    );
+    grad.addColorStop(0, rgbaStr(hi, 0.90));
+    grad.addColorStop(0.58, rgbaStr(rgb, 0.85));
+    grad.addColorStop(1, rgbaStr(lo, 0.88));
+    return grad;
+  }
+
+  function buildRegions(ctx, lines) {
+    const baseDisk = makeDiskPolygon(CONFIG.DISK_SEGMENTS);
+    const stages = [];
+    const counts = [];
+
+    // Enumerate all 2^n sign combinations for stages n=0..5
+    for (let n = 0; n <= CONFIG.CUT_COUNT; n++) {
+      const totalMasks = 1 << n;
+      const stageRegions = [];
+      for (let mask = 0; mask < totalMasks; mask++) {
+        let poly = baseDisk;
+        for (let k = 0; k < n; k++) {
+          const sign = ((mask >> k) & 1) === 1 ? 1 : -1;
+          poly = clipPolygonHalfPlane(poly, lines[k], sign);
+          if (poly.length < 3) break;
+        }
+        const m = polygonMetrics(poly);
+        if (m.area > 1.0) {
+          const dx = m.cx - CONFIG.CX;
+          const dy = m.cy - CONFIG.CY;
+          const dist = Math.hypot(dx, dy);
+          const unitX = dist > 1e-4 ? dx / dist : 0;
+          const unitY = dist > 1e-4 ? dy / dist : 0;
+          stageRegions.push({
+            stage: n,
+            mask,
+            parentMask: n > 0 ? (mask & ((1 << (n - 1)) - 1)) : 0,
+            poly,
+            path: polyToPath2D(poly),
+            area: m.area,
+            cx: m.cx,
+            cy: m.cy,
+            maxRadius: m.maxRadius,
+            unitX,
+            unitY,
+            colorIndex: 0,
+            parentColorIndex: 0,
+            isNew: false,
+            grad: null,
+            parentGrad: null,
+            strokeColor: '',
+            parentStrokeColor: '',
+            outerGlowColor: '',
+          });
+        }
+      }
+      stages.push(stageRegions);
+      counts.push(stageRegions.length);
+    }
+
+    // Verify exact region counts: 1, 2, 4, 7, 11, 16
+    for (let i = 0; i < CONFIG.EXPECTED_COUNTS.length; i++) {
+      if (counts[i] !== CONFIG.EXPECTED_COUNTS[i]) {
+        throw new Error(`Stage ${i} count mismatch: got ${counts[i]}, expected ${CONFIG.EXPECTED_COUNTS[i]}`);
+      }
+    }
+    console.debug('[every-cut] Region counts verified:', counts);
+
+    // Assign stable color identities forward so every existing piece keeps its
+    // exact color when split, and every newly carved-off piece gets the next
+    // unique color from the 16-color palette (zero flicker across stages).
+    let nextPaletteIdx = 1;
+    stages[0][0].colorIndex = 0;
+    stages[0][0].parentColorIndex = 0;
+
+    for (let n = 1; n <= CONFIG.CUT_COUNT; n++) {
+      const prevByMask = new Map();
+      for (let i = 0; i < stages[n - 1].length; i++) {
+        prevByMask.set(stages[n - 1][i].mask, stages[n - 1][i]);
+      }
+
+      const childrenByParent = new Map();
+      for (let i = 0; i < stages[n].length; i++) {
+        const reg = stages[n][i];
+        const list = childrenByParent.get(reg.parentMask);
+        if (list) list.push(reg);
+        else childrenByParent.set(reg.parentMask, [reg]);
+      }
+
+      for (const [pMask, children] of childrenByParent.entries()) {
+        const parent = prevByMask.get(pMask);
+        const parentColor = parent ? parent.colorIndex : 0;
+        if (children.length === 1) {
+          const only = children[0];
+          only.colorIndex = parentColor;
+          only.parentColorIndex = parentColor;
+          only.isNew = false;
+        } else {
+          // Larger child inherits parent's exact color; smaller new slice gets next palette color
+          children.sort((a, b) => b.area - a.area);
+          children[0].colorIndex = parentColor;
+          children[0].parentColorIndex = parentColor;
+          children[0].isNew = false;
+
+          for (let c = 1; c < children.length; c++) {
+            const idx = nextPaletteIdx < CONFIG.PALETTE.length ? nextPaletteIdx++ : (nextPaletteIdx % CONFIG.PALETTE.length);
+            children[c].colorIndex = idx;
+            children[c].parentColorIndex = parentColor;
+            children[c].isNew = true;
+          }
+        }
+      }
+    }
+
+    // Precompute all gradients and stroke strings once at load
+    for (let n = 0; n <= CONFIG.CUT_COUNT; n++) {
+      for (let i = 0; i < stages[n].length; i++) {
+        const reg = stages[n][i];
+        const rgb = CONFIG.PALETTE[reg.colorIndex];
+        const prgb = CONFIG.PALETTE[reg.parentColorIndex];
+        reg.grad = makePieceGradient(ctx, reg.cx, reg.cy, reg.maxRadius, rgb);
+        reg.parentGrad = reg.isNew
+          ? makePieceGradient(ctx, reg.cx, reg.cy, reg.maxRadius, prgb)
+          : reg.grad;
+        reg.strokeColor = rgbaStr(brightenRgb(rgb, 0.42), 0.96);
+        reg.parentStrokeColor = rgbaStr(brightenRgb(prgb, 0.42), 0.96);
+        reg.outerGlowColor = rgbaStr(rgb, 0.20);
+      }
+    }
+
+    return { stages, counts, diskPath: polyToPath2D(baseDisk) };
+  }
+
+  // Deterministic LCG PRNG used ONLY once at load time (never in render loop)
+  function createLCG(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  // Precomputed tiny spark offsets per cut (strictly deterministic, no Math.random)
+  function buildSparkTable() {
+    const rand = createLCG(20270516);
+    const table = [];
+    for (let c = 0; c < CONFIG.CUT_COUNT; c++) {
+      const sparks = [];
+      for (let s = 0; s < 14; s++) {
+        sparks.push({
+          tBias: rand() * 0.88,
+          side: rand() < 0.5 ? -1 : 1,
+          speed: 35 + rand() * 95,
+          drift: (rand() - 0.5) * 45,
+          size: 2 + rand() * 2.8,
+          life: 0.20 + rand() * 0.24,
+        });
+      }
+      table.push(sparks);
+    }
+    return table;
+  }
+
+  // Pre-rendered offscreen glow canvases (eliminates shadowBlur in frame loop)
+  function createOffscreenCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function buildAssets() {
+    const size = 960;
+    const half = size / 2;
+
+    // 1. Ambient radial halo behind the disk
+    const diskGlow = createOffscreenCanvas(size, size);
+    const dgCtx = diskGlow.getContext('2d');
+    const g1 = dgCtx.createRadialGradient(half, half, CONFIG.R * 0.45, half, half, half);
+    g1.addColorStop(0.0, 'rgba(0, 215, 255, 0.28)');
+    g1.addColorStop(0.45, 'rgba(0, 175, 225, 0.16)');
+    g1.addColorStop(0.75, 'rgba(0, 130, 195, 0.05)');
+    g1.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    dgCtx.fillStyle = g1;
+    dgCtx.fillRect(0, 0, size, size);
+
+    // 2. Uncut glowing cyan-teal disk sprite (gradient + soft specular + crisp rim)
+    const uncutSize = CONFIG.R * 2 + 64;
+    const uHalf = uncutSize / 2;
+    const uncutDisk = createOffscreenCanvas(uncutSize, uncutSize);
+    const uCtx = uncutDisk.getContext('2d');
+
+    // Outer stacked glow rings (no shadowBlur)
+    uCtx.beginPath();
+    uCtx.arc(uHalf, uHalf, CONFIG.R, 0, TWO_PI);
+    uCtx.strokeStyle = 'rgba(34, 243, 255, 0.14)';
+    uCtx.lineWidth = 26;
+    uCtx.stroke();
+    uCtx.strokeStyle = 'rgba(34, 243, 255, 0.26)';
+    uCtx.lineWidth = 10;
+    uCtx.stroke();
+
+    // Rich cyan-teal radial fill
+    const ug = uCtx.createRadialGradient(
+      uHalf - CONFIG.R * 0.22,
+      uHalf - CONFIG.R * 0.24,
+      CONFIG.R * 0.05,
+      uHalf,
+      uHalf,
+      CONFIG.R
+    );
+    ug.addColorStop(0.0, '#44f0ff');
+    ug.addColorStop(0.32, '#0dc9de');
+    ug.addColorStop(0.72, '#057c96');
+    ug.addColorStop(1.0, '#043c52');
+    uCtx.beginPath();
+    uCtx.arc(uHalf, uHalf, CONFIG.R, 0, TWO_PI);
+    uCtx.fillStyle = ug;
+    uCtx.fill();
+
+    // Subtle crisp inner highlight rim
+    uCtx.beginPath();
+    uCtx.arc(uHalf, uHalf, CONFIG.R - 1.5, 0, TWO_PI);
+    uCtx.strokeStyle = 'rgba(175, 252, 255, 0.92)';
+    uCtx.lineWidth = 3.5;
+    uCtx.stroke();
+
+    // 3. Soft "16" glow pulse canvas for final hold (12.85 - 16.50 s)
+    const holdSize = 1080;
+    const hHalf = holdSize / 2;
+    const holdGlow16 = createOffscreenCanvas(holdSize, holdSize);
+    const hCtx = holdGlow16.getContext('2d');
+    const hg = hCtx.createRadialGradient(hHalf, hHalf, CONFIG.R * 0.55, hHalf, hHalf, hHalf);
+    hg.addColorStop(0.0, 'rgba(34, 243, 255, 0.34)');
+    hg.addColorStop(0.45, 'rgba(0, 210, 255, 0.24)');
+    hg.addColorStop(0.68, 'rgba(20, 175, 255, 0.14)');
+    hg.addColorStop(0.84, 'rgba(110, 70, 255, 0.06)');
+    hg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    hCtx.fillStyle = hg;
+    hCtx.fillRect(0, 0, holdSize, holdSize);
+
+    // Subtle soft glowing "16" radiating behind the disk (layered translucent strokes/fills)
+    hCtx.textAlign = 'center';
+    hCtx.textBaseline = 'middle';
+    hCtx.font = `900 840px ${CONFIG.FONT_CONDENSED}`;
+    hCtx.lineJoin = 'round';
+    hCtx.strokeStyle = 'rgba(34, 243, 255, 0.09)';
+    hCtx.lineWidth = 42;
+    hCtx.strokeText('16', hHalf, hHalf + 26);
+    hCtx.strokeStyle = 'rgba(34, 243, 255, 0.14)';
+    hCtx.lineWidth = 18;
+    hCtx.strokeText('16', hHalf, hHalf + 26);
+    hCtx.fillStyle = 'rgba(130, 246, 255, 0.18)';
+    hCtx.fillText('16', hHalf, hHalf + 26);
+
+    return {
+      diskGlow,
+      diskGlowHalf: half,
+      uncutDisk,
+      uncutHalf: uHalf,
+      holdGlow16,
+      holdGlowHalf: hHalf,
+    };
+  }
+
+  /* ==========================================================================
+   * 3. TIMELINE — Pure deterministic state function of loop time t in [0, 20)
+   * ========================================================================== */
+
+  function clamp01(v) {
+    return v < 0 ? 0 : (v > 1 ? 1 : v);
+  }
+
+  function easeOutCubic(x) {
+    const t = 1 - clamp01(x);
+    return 1 - t * t * t;
+  }
+
+  function easeInOutCubic(x) {
+    const t = clamp01(x);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function easeOutBack(x) {
+    const t = clamp01(x);
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+
+  // Reusable state object (zero per-frame allocations)
+  const STATE = {
+    t: 0,
+    cutsLanded: 0,        // Discrete stage 0..5
+    renderStage: 0,       // Polygon set to draw (0..5; equals fading stage+1 during unwind)
+    unwindFadeCut: -1,    // Cut index currently fading out (4..0), or -1
+    unwindFadeAlpha: 1,   // 1 -> 0 while fading out
+    pieceOffset: 0,       // px offset along unit (centroid - C)
+    pulseScale: 1,        // Gentle breathing scale 1.000..1.008 when uncut
+    activeCut: -1,        // Cut index currently sweeping (0..4), or -1
+    sweepProgress: 0,     // 0..1 during active sweep
+    cutAlphas: [0, 0, 0, 0, 0],
+    cutFlashes: [0, 0, 0, 0, 0],
+    badgeCut: -1,         // Cut index showing "+k" badge (0..4), or -1
+    badgeProgress: 0,     // 0..1 over BADGE_DUR
+    piecesPopScale: 1,    // 1.25 -> 1.0 over COUNTER_POP_DUR
+    cutPillGlow: 0,       // 0..1 flash on increment
+    holdGlowAlpha: 0,     // 0..1 soft "16" glow pulse behind disk
+    formula2Alpha: 0,     // 0..1 visibility of "p = n(n+1)/2 + 1"
+    seqPop: 0,            // 0..1 pop on newly reached sequence number
+    uncutCrossfade: 1,    // 1 = pure uncut cyan-teal disk sprite, 0 = neon polygons
+    piecesCount: 1,       // 1, 2, 4, 7, 11, 16
+  };
+
+  function computeState(rawT) {
+    // Wrap strictly into [0, LOOP_DURATION) so t=20 equals t=0 exactly
+    let t = rawT % CONFIG.LOOP_DURATION;
+    if (t < 0) t += CONFIG.LOOP_DURATION;
+    STATE.t = t;
+
+    // Breathing pulse (period = 4 s divides 20 s evenly -> exact match at t=0 and t=20)
+    let pulseWeight = 0;
+    if (t <= CONFIG.PULSE_FADE_OUT_START) {
+      pulseWeight = 1;
+    } else if (t < CONFIG.PULSE_FADE_OUT_END) {
+      pulseWeight = 1 - easeInOutCubic((t - CONFIG.PULSE_FADE_OUT_START) / (CONFIG.PULSE_FADE_OUT_END - CONFIG.PULSE_FADE_OUT_START));
+    } else if (t >= CONFIG.PULSE_FADE_IN_END) {
+      pulseWeight = 1;
+    } else if (t >= CONFIG.PULSE_FADE_IN_START) {
+      pulseWeight = easeInOutCubic((t - CONFIG.PULSE_FADE_IN_START) / (CONFIG.PULSE_FADE_IN_END - CONFIG.PULSE_FADE_IN_START));
+    }
+    const pulseWave = 0.5 * (1 - Math.cos((TWO_PI * t) / CONFIG.PULSE_PERIOD));
+    STATE.pulseScale = 1 + CONFIG.PULSE_AMP * 2 * pulseWave * pulseWeight;
+
+    // Defaults
+    STATE.activeCut = -1;
+    STATE.sweepProgress = 0;
+    STATE.unwindFadeCut = -1;
+    STATE.unwindFadeAlpha = 1;
+    STATE.badgeCut = -1;
+    STATE.badgeProgress = 0;
+    STATE.piecesPopScale = 1;
+    STATE.cutPillGlow = 0;
+    STATE.holdGlowAlpha = 0;
+    STATE.formula2Alpha = 0;
+    STATE.seqPop = 0;
+
+    for (let i = 0; i < CONFIG.CUT_COUNT; i++) {
+      STATE.cutAlphas[i] = 0;
+      STATE.cutFlashes[i] = 0;
+    }
+
+    if (t < CONFIG.UNWIND_START) {
+      // Forward phase: 0.00 -> 16.50
+      let landed = 0;
+      for (let i = 0; i < CONFIG.CUT_COUNT; i++) {
+        const start = CONFIG.CUT_STARTS[i];
+        const end = CUT_ENDS[i];
+        if (t >= start && t < end) {
+          STATE.activeCut = i;
+          STATE.sweepProgress = clamp01((t - start) / CONFIG.SWEEP_DUR);
+        }
+        if (t >= end) {
+          landed = i + 1;
+          STATE.cutAlphas[i] = 1;
+          const sinceEnd = t - end;
+          if (sinceEnd < CONFIG.FLASH_DUR) {
+            STATE.cutFlashes[i] = 1 - easeOutCubic(sinceEnd / CONFIG.FLASH_DUR);
+          }
+        }
+      }
+
+      STATE.cutsLanded = landed;
+      STATE.renderStage = landed;
+      STATE.piecesCount = CONFIG.EXPECTED_COUNTS[landed];
+
+      // Piece separation eases smoothly from previous target to new target over 0.8 s
+      if (landed === 0) {
+        STATE.pieceOffset = 0;
+      } else {
+        const idx = landed - 1;
+        const fromOff = CONFIG.OFFSET_TARGETS[idx];
+        const toOff = CONFIG.OFFSET_TARGETS[landed];
+        const sinceEnd = t - CUT_ENDS[idx];
+        const sepT = clamp01(sinceEnd / CONFIG.SEPARATE_DUR);
+        STATE.pieceOffset = fromOff + (toOff - fromOff) * easeOutCubic(sepT);
+
+        // "+k" badge pop & fade over 0.90 s
+        if (sinceEnd >= 0 && sinceEnd < CONFIG.BADGE_DUR) {
+          STATE.badgeCut = idx;
+          STATE.badgeProgress = sinceEnd / CONFIG.BADGE_DUR;
+        }
+
+        // PIECES counter pop (1.25 -> 1.0 over 0.30 s)
+        if (sinceEnd >= 0 && sinceEnd < CONFIG.COUNTER_POP_DUR) {
+          const p = sinceEnd / CONFIG.COUNTER_POP_DUR;
+          STATE.piecesPopScale = 1.25 - 0.25 * easeOutCubic(p);
+          STATE.cutPillGlow = 1 - easeOutCubic(p);
+          STATE.seqPop = 1 - easeOutCubic(p);
+        }
+      }
+
+      // Uncut disk sprite crossfade -> stage 1 pieces
+      if (landed === 0) {
+        STATE.uncutCrossfade = 1;
+      } else {
+        const sinceFirst = t - CUT_ENDS[0];
+        STATE.uncutCrossfade = sinceFirst < 0.20 ? 1 - clamp01(sinceFirst / 0.20) : 0;
+      }
+
+      // Final hold effects (12.85 -> 16.50)
+      if (t >= CONFIG.HOLD_START) {
+        const holdElapsed = t - CONFIG.HOLD_START;
+        const bloom = easeOutCubic(clamp01(holdElapsed / 0.55));
+        const breathe = 0.78 + 0.22 * Math.sin(holdElapsed * 3.1);
+        STATE.holdGlowAlpha = bloom * breathe;
+
+        const f2 = clamp01((t - CONFIG.FORMULA2_IN_START) / CONFIG.FORMULA2_IN_DUR);
+        STATE.formula2Alpha = easeOutCubic(f2);
+      }
+    } else if (t < CONFIG.UNWIND_END) {
+      // Unwind phase: 16.50 -> 18.50
+      const unwindU = clamp01((t - CONFIG.UNWIND_START) / (CONFIG.UNWIND_END - CONFIG.UNWIND_START));
+      const maxOffset = CONFIG.OFFSET_TARGETS[CONFIG.CUT_COUNT];
+      STATE.pieceOffset = maxOffset * (1 - easeInOutCubic(unwindU));
+
+      // Fade out cuts in reverse order: cut 4 -> 3 -> 2 -> 1 -> 0 (0.40 s each)
+      const stepFloat = (t - CONFIG.UNWIND_START) / CONFIG.UNWIND_STEP_DUR;
+      const stepIdx = Math.min(CONFIG.CUT_COUNT - 1, Math.floor(stepFloat));
+      const stepFrac = clamp01(stepFloat - stepIdx);
+      const fadingCut = CONFIG.CUT_COUNT - 1 - stepIdx; // 4, 3, 2, 1, 0
+
+      for (let i = 0; i < fadingCut; i++) {
+        STATE.cutAlphas[i] = 1;
+      }
+      STATE.cutAlphas[fadingCut] = 1 - easeInOutCubic(stepFrac);
+
+      // Counters step down in sync as each cut completes fading
+      STATE.cutsLanded = fadingCut + 1;
+      STATE.renderStage = fadingCut + 1;
+      STATE.unwindFadeCut = fadingCut;
+      STATE.unwindFadeAlpha = STATE.cutAlphas[fadingCut];
+      STATE.piecesCount = CONFIG.EXPECTED_COUNTS[STATE.cutsLanded];
+
+      // Fade uncut cyan-teal sprite smoothly back in during the final cut fade (cut 0)
+      STATE.uncutCrossfade = fadingCut === 0 ? (1 - STATE.unwindFadeAlpha) : 0;
+
+      // Softly extinguish hold glow and closed-form formula line
+      const fadeHold = 1 - easeInOutCubic(clamp01((t - CONFIG.UNWIND_START) / 0.55));
+      STATE.holdGlowAlpha = fadeHold * 0.75;
+      STATE.formula2Alpha = 1 - easeInOutCubic(clamp01((t - CONFIG.UNWIND_START) / 0.42));
+    } else {
+      // Whole disk rest: 18.50 -> 20.00 (matches 0.00 -> 1.60 seamlessly)
+      STATE.cutsLanded = 0;
+      STATE.renderStage = 0;
+      STATE.piecesCount = 1;
+      STATE.pieceOffset = 0;
+      STATE.uncutCrossfade = 1;
+    }
+
+    return STATE;
+  }
+
+  /* ==========================================================================
+   * 4. AUDIO — Synthesized Web Audio (whoosh + rising ping + 5th cut chord)
+   * ========================================================================== */
+  const AUDIO = {
+    ctx: null,
+    masterGain: null,
+    compressor: null,
+    mediaDest: null,
+    noiseBuffer: null,
+    muted: false,
+    lastFiredCut: -1,
+    prevT: 0,
+  };
+
+  function ensureAudio() {
+    if (!AUDIO.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      const ctx = new AudioCtx();
+      const master = ctx.createGain();
+      master.gain.value = AUDIO.muted ? 0 : CONFIG.AUDIO_MASTER_GAIN;
+
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 18;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.16;
+
+      master.connect(comp);
+      comp.connect(ctx.destination);
+
+      let mediaDest = null;
+      if (typeof ctx.createMediaStreamDestination === 'function') {
+        mediaDest = ctx.createMediaStreamDestination();
+        comp.connect(mediaDest);
+      }
+
+      // Deterministic noise buffer for filtered whoosh (0.25 s)
+      const len = Math.floor(ctx.sampleRate * 0.25);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      const rand = createLCG(16052027);
+      for (let i = 0; i < len; i++) {
+        data[i] = rand() * 2 - 1;
+      }
+
+      AUDIO.ctx = ctx;
+      AUDIO.masterGain = master;
+      AUDIO.compressor = comp;
+      AUDIO.mediaDest = mediaDest;
+      AUDIO.noiseBuffer = buf;
+    }
+
+    if (AUDIO.ctx.state === 'suspended') {
+      AUDIO.ctx.resume().catch(() => {});
+    }
+    return AUDIO.ctx;
+  }
+
+  function setMuted(nextMuted) {
+    AUDIO.muted = Boolean(nextMuted);
+    if (AUDIO.masterGain && AUDIO.ctx) {
+      const now = AUDIO.ctx.currentTime;
+      AUDIO.masterGain.gain.cancelScheduledValues(now);
+      AUDIO.masterGain.gain.setTargetAtTime(AUDIO.muted ? 0 : CONFIG.AUDIO_MASTER_GAIN, now, 0.015);
+    }
+  }
+
+  function playCutSound(cutIndex) {
+    if (!AUDIO.ctx || AUDIO.ctx.state !== 'running' || AUDIO.muted) return;
+    const ctx = AUDIO.ctx;
+    const now = ctx.currentTime;
+
+    // 1. Filtered noise whoosh: bandpass sweep 400 -> 2400 Hz over 0.18 s
+    const noise = ctx.createBufferSource();
+    noise.buffer = AUDIO.noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(3.2, now);
+    filter.frequency.setValueAtTime(CONFIG.AUDIO_WHOOSH_START_HZ, now);
+    filter.frequency.exponentialRampToValueAtTime(CONFIG.AUDIO_WHOOSH_END_HZ, now + CONFIG.AUDIO_WHOOSH_DUR);
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.0001, now);
+    nGain.gain.linearRampToValueAtTime(0.36, now + 0.035);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + CONFIG.AUDIO_WHOOSH_DUR);
+
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(AUDIO.masterGain);
+    noise.start(now);
+    noise.stop(now + CONFIG.AUDIO_WHOOSH_DUR + 0.03);
+
+    // 2. Rising crystalline ping: C5, D5, E5, G5, A5 (0.35 s decay)
+    const freq = CONFIG.AUDIO_PITCHES[cutIndex];
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, now);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    const pGain = ctx.createGain();
+    pGain.gain.setValueAtTime(0.0001, now);
+    pGain.gain.linearRampToValueAtTime(0.42, now + 0.012);
+    pGain.gain.exponentialRampToValueAtTime(0.0001, now + CONFIG.AUDIO_PING_DECAY);
+
+    const pGain2 = ctx.createGain();
+    pGain2.gain.setValueAtTime(0.0001, now);
+    pGain2.gain.linearRampToValueAtTime(0.09, now + 0.010);
+    pGain2.gain.exponentialRampToValueAtTime(0.0001, now + CONFIG.AUDIO_PING_DECAY * 0.72);
+
+    osc1.connect(pGain);
+    osc2.connect(pGain2);
+    pGain.connect(AUDIO.masterGain);
+    pGain2.connect(AUDIO.masterGain);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + CONFIG.AUDIO_PING_DECAY + 0.04);
+    osc2.stop(now + CONFIG.AUDIO_PING_DECAY + 0.04);
+
+    // 3. Fifth cut adds a soft major chord shimmer (880 + 1108 + 1318 Hz, 0.8 s)
+    if (cutIndex === 4) {
+      for (let i = 0; i < CONFIG.AUDIO_CHORD_5.length; i++) {
+        const sOsc = ctx.createOscillator();
+        sOsc.type = 'sine';
+        sOsc.frequency.setValueAtTime(CONFIG.AUDIO_CHORD_5[i], now + 0.02);
+
+        const sGain = ctx.createGain();
+        sGain.gain.setValueAtTime(0.0001, now + 0.02);
+        sGain.gain.linearRampToValueAtTime(0.11, now + 0.08);
+        sGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02 + CONFIG.AUDIO_CHORD_DECAY);
+
+        sOsc.connect(sGain);
+        sGain.connect(AUDIO.masterGain);
+        sOsc.start(now + 0.02);
+        sOsc.stop(now + CONFIG.AUDIO_CHORD_DECAY + 0.08);
+      }
+    }
+  }
+
+  function resetAudioTracker(t) {
+    AUDIO.prevT = t;
+    let passed = -1;
+    for (let i = 0; i < CONFIG.CUT_COUNT; i++) {
+      if (t >= CONFIG.CUT_STARTS[i] + 0.35) {
+        passed = i;
+      }
+    }
+    AUDIO.lastFiredCut = passed;
+  }
+
+  function syncAudioForTime(t, allowTrigger) {
+    if (t < AUDIO.prevT - 0.5) {
+      // Loop wrapped seamlessly around 20 -> 0
+      AUDIO.lastFiredCut = -1;
+    }
+    if (allowTrigger) {
+      for (let i = AUDIO.lastFiredCut + 1; i < CONFIG.CUT_COUNT; i++) {
+        const cs = CONFIG.CUT_STARTS[i];
+        if (t >= cs && t < cs + 0.35) {
+          AUDIO.lastFiredCut = i;
+          playCutSound(i);
+          break;
+        }
+      }
+    }
+    AUDIO.prevT = t;
+  }
+
+  /* ==========================================================================
+   * 5. RENDER — Zero shadowBlur, zero per-frame allocations in hot loops
+   * ========================================================================== */
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Precompute geometry & visual caches once at load
+  const CUT_LINES = buildCutLines();
+  const GEOM_REPORT = verifyGeometry(CUT_LINES);
+  const REGIONS = buildRegions(ctx, CUT_LINES);
+  const SPARKS = buildSparkTable();
+  const ASSETS = buildAssets();
+
+  // Precomputed HUD strings & layout metrics (measured once after canvas sizing)
+  const FORMULA_TERMS = ['p = 1', ' + 1', ' + 2', ' + 3', ' + 4', ' + 5'];
+  const FORMULA_RESULT = ' = 16';
+  const CUT_LABELS = ['0', '1', '2', '3', '4', '5'];
+  const PIECE_LABELS = ['1', '2', '4', '7', '11', '16'];
+  const BADGE_LABELS = ['+1', '+2', '+3', '+4', '+5'];
+  const SEQ_STRINGS = CONFIG.SEQUENCE_NUMS.map(String);
+  const SEQ_GAP = 128;
+  const SEQ_START_X = CONFIG.CX - ((CONFIG.SEQUENCE_NUMS.length - 1) * SEQ_GAP) * 0.5;
+
+  const HUD_METRICS = {
+    hookFontSize: 92,
+    hookWidths: [0, 0, 0],
+    hookTotalW: 0,
+    subtitleFontSize: 44,
+    subtitleSpacing: 7,
+    subtitleWidth: 0,
+    formula1FontSize: 46,
+    formula2FontSize: 40,
+    formulaTermWidths: [],
+    formulaResultWidth: 0,
+    formulaStageWidths: [],
+  };
+
+  function measureHUDMetrics() {
+    // Fit hook text comfortably inside 980 px regardless of system font width
+    let hookSize = 92;
+    ctx.font = `900 ${hookSize}px ${CONFIG.FONT_CONDENSED}`;
+    let totalW =
+      ctx.measureText(CONFIG.HOOK_PARTS[0]).width +
+      ctx.measureText(CONFIG.HOOK_PARTS[1]).width +
+      ctx.measureText(CONFIG.HOOK_PARTS[2]).width;
+    if (totalW > 980) {
+      hookSize = Math.floor(hookSize * (980 / totalW));
+      ctx.font = `900 ${hookSize}px ${CONFIG.FONT_CONDENSED}`;
+    }
+    const hw0 = ctx.measureText(CONFIG.HOOK_PARTS[0]).width;
+    const hw1 = ctx.measureText(CONFIG.HOOK_PARTS[1]).width;
+    const hw2 = ctx.measureText(CONFIG.HOOK_PARTS[2]).width;
+    HUD_METRICS.hookFontSize = hookSize;
+    HUD_METRICS.hookWidths = [hw0, hw1, hw2];
+    HUD_METRICS.hookTotalW = hw0 + hw1 + hw2;
+
+    // Subtitle width with explicit character spacing (works identically across engines)
+    const subStr = CONFIG.SUBTITLE_TEXT;
+    let subSize = 44;
+    let subSpacing = 7;
+    ctx.font = `800 ${subSize}px ${CONFIG.FONT_CONDENSED}`;
+    let subW = measureSpacedText(subStr, subSpacing);
+    if (subW > 940) {
+      const scale = 940 / subW;
+      subSize = Math.floor(subSize * scale);
+      subSpacing = subSpacing * scale;
+      ctx.font = `800 ${subSize}px ${CONFIG.FONT_CONDENSED}`;
+      subW = measureSpacedText(subStr, subSpacing);
+    }
+    HUD_METRICS.subtitleFontSize = subSize;
+    HUD_METRICS.subtitleSpacing = subSpacing;
+    HUD_METRICS.subtitleWidth = subW;
+
+    // Formula line 1 sizing based on full final string
+    let f1Size = 48;
+    ctx.font = `800 ${f1Size}px ${CONFIG.FONT_MAIN}`;
+    const fullStr = FORMULA_TERMS.join('') + FORMULA_RESULT;
+    const fullW = ctx.measureText(fullStr).width;
+    if (fullW > 960) {
+      f1Size = Math.floor(f1Size * (960 / fullW));
+      ctx.font = `800 ${f1Size}px ${CONFIG.FONT_MAIN}`;
+    }
+    HUD_METRICS.formula1FontSize = f1Size;
+    HUD_METRICS.formulaTermWidths = FORMULA_TERMS.map(s => ctx.measureText(s).width);
+    HUD_METRICS.formulaResultWidth = ctx.measureText(FORMULA_RESULT).width;
+    HUD_METRICS.formulaStageWidths = [];
+    for (let s = 0; s <= 5; s++) {
+      let w = 0;
+      for (let k = 0; k <= s; k++) w += HUD_METRICS.formulaTermWidths[k];
+      if (s === 5) w += HUD_METRICS.formulaResultWidth;
+      HUD_METRICS.formulaStageWidths.push(w);
+    }
+  }
+
+  function measureSpacedText(text, spacing) {
+    let w = 0;
+    for (let i = 0; i < text.length; i++) {
+      w += ctx.measureText(text[i]).width;
+      if (i < text.length - 1) w += spacing;
+    }
+    return w;
+  }
+
+  function drawSpacedText(text, centerX, y, spacing, totalWidth) {
+    ctx.textAlign = 'left';
+    let x = centerX - totalWidth * 0.5;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      ctx.fillText(ch, x, y);
+      x += ctx.measureText(ch).width + spacing;
+    }
+  }
+
+  let currentDpr = 1;
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR);
+    currentDpr = dpr;
+    canvas.width = Math.round(CONFIG.LOGICAL_W * dpr);
+    canvas.height = Math.round(CONFIG.LOGICAL_H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    measureHUDMetrics();
+  }
+
+  function drawRoundedRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  function drawPillBadge(cx, cy, w, h, label, valueText, valueScale, glowAmt) {
+    const x = cx - w * 0.5;
+    const y = cy - h * 0.5;
+    const r = h * 0.5;
+
+    // Fake outer glow when counter increments (stacked translucent strokes)
+    if (glowAmt > 0.01) {
+      drawRoundedRectPath(x, y, w, h, r);
+      ctx.strokeStyle = `rgba(34,243,255,${(glowAmt * 0.22).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.stroke();
+    }
+
+    drawRoundedRectPath(x, y, w, h, r);
+    ctx.fillStyle = 'rgba(12, 22, 32, 0.94)';
+    ctx.fill();
+    ctx.strokeStyle = glowAmt > 0.01
+      ? `rgba(88,248,255,${(0.42 + glowAmt * 0.54).toFixed(3)})`
+      : 'rgba(56, 228, 255, 0.36)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = `800 32px ${CONFIG.FONT_CONDENSED}`;
+    ctx.fillStyle = 'rgba(148, 238, 255, 0.80)';
+    ctx.fillText(label, x + 38, cy + 1);
+
+    ctx.save();
+    ctx.translate(x + w - 72, cy + 1);
+    if (valueScale !== 1) {
+      ctx.scale(valueScale, valueScale);
+    }
+    ctx.textAlign = 'center';
+    ctx.font = `900 54px ${CONFIG.FONT_CONDENSED}`;
+    if (glowAmt > 0.05) {
+      ctx.fillStyle = `rgba(34,243,255,${(glowAmt * 0.35).toFixed(3)})`;
+      ctx.fillText(valueText, 0, 0);
+    }
+    ctx.fillStyle = valueScale > 1.02 ? CONFIG.CYAN : CONFIG.WHITE;
+    ctx.fillText(valueText, 0, 0);
+    ctx.restore();
+  }
+
+  function renderHUD(s) {
+    // 1. Hook title: "5 CUTS, 16 PIECES!" (visible from frame 1, never hidden)
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = `900 ${HUD_METRICS.hookFontSize}px ${CONFIG.FONT_CONDENSED}`;
+    const startX = CONFIG.CX - HUD_METRICS.hookTotalW * 0.5;
+    const hw0 = HUD_METRICS.hookWidths[0];
+    const hw1 = HUD_METRICS.hookWidths[1];
+
+    ctx.fillStyle = CONFIG.WHITE;
+    ctx.fillText(CONFIG.HOOK_PARTS[0], startX, CONFIG.HOOK_Y);
+
+    // Fake glow behind cyan "16" (no shadowBlur)
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(34, 243, 255, 0.16)';
+    ctx.lineWidth = 16;
+    ctx.strokeText(CONFIG.HOOK_PARTS[1], startX + hw0, CONFIG.HOOK_Y);
+    ctx.strokeStyle = 'rgba(34, 243, 255, 0.28)';
+    ctx.lineWidth = 6;
+    ctx.strokeText(CONFIG.HOOK_PARTS[1], startX + hw0, CONFIG.HOOK_Y);
+    ctx.fillStyle = CONFIG.CYAN;
+    ctx.fillText(CONFIG.HOOK_PARTS[1], startX + hw0, CONFIG.HOOK_Y);
+
+    ctx.fillStyle = CONFIG.WHITE;
+    ctx.fillText(CONFIG.HOOK_PARTS[2], startX + hw0 + hw1, CONFIG.HOOK_Y);
+
+    // 2. Subtitle: "EVERY CUT ADDS MORE"
+    ctx.font = `800 ${HUD_METRICS.subtitleFontSize}px ${CONFIG.FONT_CONDENSED}`;
+    ctx.fillStyle = 'rgba(136, 240, 255, 0.88)';
+    drawSpacedText(
+      CONFIG.SUBTITLE_TEXT,
+      CONFIG.CX,
+      CONFIG.SUBTITLE_Y,
+      HUD_METRICS.subtitleSpacing,
+      HUD_METRICS.subtitleWidth
+    );
+
+    // 3. Counters row: "CUTS k" and "PIECES p(k)"
+    drawPillBadge(334, CONFIG.COUNTERS_Y, 360, 92, 'CUTS', CUT_LABELS[s.cutsLanded], 1, s.cutPillGlow * 0.5);
+    drawPillBadge(746, CONFIG.COUNTERS_Y, 360, 92, 'PIECES', PIECE_LABELS[s.cutsLanded], s.piecesPopScale, s.cutPillGlow);
+
+    // 4. Formula line 1: builds term by term, newest term in cyan
+    const stage = s.cutsLanded;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = `800 ${HUD_METRICS.formula1FontSize}px ${CONFIG.FONT_MAIN}`;
+    let fx = CONFIG.CX - HUD_METRICS.formulaStageWidths[stage] * 0.5;
+    for (let k = 0; k <= stage; k++) {
+      const isNewest = stage > 0 && k === stage;
+      if (isNewest) {
+        ctx.strokeStyle = 'rgba(34, 243, 255, 0.22)';
+        ctx.lineWidth = 8;
+        ctx.strokeText(FORMULA_TERMS[k], fx, CONFIG.FORMULA1_Y);
+        ctx.fillStyle = CONFIG.CYAN;
+      } else {
+        ctx.fillStyle = CONFIG.WHITE;
+      }
+      ctx.fillText(FORMULA_TERMS[k], fx, CONFIG.FORMULA1_Y);
+      fx += HUD_METRICS.formulaTermWidths[k];
+    }
+    if (stage === 5) {
+      ctx.strokeStyle = 'rgba(34, 243, 255, 0.24)';
+      ctx.lineWidth = 10;
+      ctx.strokeText(FORMULA_RESULT, fx, CONFIG.FORMULA1_Y);
+      ctx.fillStyle = CONFIG.CYAN;
+      ctx.fillText(FORMULA_RESULT, fx, CONFIG.FORMULA1_Y);
+    }
+
+    // 5. Formula line 2 (closed form) during final hold
+    if (s.formula2Alpha > 0.005) {
+      ctx.save();
+      ctx.globalAlpha = s.formula2Alpha;
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${HUD_METRICS.formula2FontSize}px ${CONFIG.FONT_MAIN}`;
+      const rise = (1 - s.formula2Alpha) * 14;
+      ctx.strokeStyle = 'rgba(34, 243, 255, 0.18)';
+      ctx.lineWidth = 9;
+      ctx.strokeText(CONFIG.FORMULA2_TEXT, CONFIG.CX, CONFIG.FORMULA2_Y + rise);
+      ctx.fillStyle = CONFIG.CYAN_SOFT;
+      ctx.fillText(CONFIG.FORMULA2_TEXT, CONFIG.CX, CONFIG.FORMULA2_Y + rise);
+      ctx.restore();
+    }
+
+    // 6. Sequence strip: "1  2  4  7  11  16"
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 44px ${CONFIG.FONT_CONDENSED}`;
+    for (let i = 0; i < SEQ_STRINGS.length; i++) {
+      const sx = SEQ_START_X + i * SEQ_GAP;
+      const isReached = i <= stage;
+      const isCurrent = i === stage;
+
+      if (isCurrent) {
+        const ringScale = 1 + s.seqPop * 0.18;
+        const rr = 38 * ringScale;
+        ctx.beginPath();
+        ctx.arc(sx, CONFIG.SEQUENCE_Y, rr, 0, TWO_PI);
+        ctx.strokeStyle = 'rgba(34, 243, 255, 0.24)';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        ctx.strokeStyle = CONFIG.CYAN;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(34, 243, 255, 0.12)';
+        ctx.fill();
+      }
+
+      if (isCurrent) {
+        ctx.fillStyle = CONFIG.CYAN;
+      } else if (isReached) {
+        ctx.fillStyle = CONFIG.WHITE;
+      } else {
+        ctx.fillStyle = CONFIG.DIM_TEXT;
+      }
+      ctx.fillText(SEQ_STRINGS[i], sx, CONFIG.SEQUENCE_Y + 1);
+    }
+
+    // 7. Watermark (exact handle)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 40px ${CONFIG.FONT_CONDENSED}`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillText(CONFIG.WATERMARK_TEXT, CONFIG.CX, CONFIG.WATERMARK_Y);
+  }
+
+  function renderDiskStage(s) {
+    // Ambient disk glow halo
+    ctx.drawImage(
+      ASSETS.diskGlow,
+      CONFIG.CX - ASSETS.diskGlowHalf,
+      CONFIG.CY - ASSETS.diskGlowHalf
+    );
+
+    // Final hold soft "16" glow pulse behind the disk
+    if (s.holdGlowAlpha > 0.005) {
+      ctx.save();
+      ctx.globalAlpha = s.holdGlowAlpha;
+      const gScale = 0.96 + s.holdGlowAlpha * 0.08;
+      ctx.translate(CONFIG.CX, CONFIG.CY);
+      ctx.scale(gScale, gScale);
+      ctx.drawImage(ASSETS.holdGlow16, -ASSETS.holdGlowHalf, -ASSETS.holdGlowHalf);
+      ctx.restore();
+    }
+
+    const pulse = s.pulseScale;
+    const drawNeonPieces = s.renderStage > 0;
+
+    // Draw sliced real-region polygons (stages 1..5)
+    if (drawNeonPieces) {
+      const stageRegs = REGIONS.stages[s.renderStage];
+      const off = s.pieceOffset;
+      const isFadingOut = s.unwindFadeCut >= 0;
+      const fadeAlpha = s.unwindFadeAlpha;
+
+      for (let i = 0; i < stageRegs.length; i++) {
+        const reg = stageRegs[i];
+        const tx = reg.unitX * off;
+        const ty = reg.unitY * off;
+
+        ctx.save();
+        if (pulse !== 1) {
+          ctx.translate(CONFIG.CX, CONFIG.CY);
+          ctx.scale(pulse, pulse);
+          ctx.translate(-CONFIG.CX, -CONFIG.CY);
+        }
+        ctx.translate(tx, ty);
+
+        // Soft outer translucent edge glow (no shadowBlur)
+        if (!isFadingOut || !reg.isNew || fadeAlpha > 0.02) {
+          ctx.strokeStyle = reg.outerGlowColor;
+          ctx.lineWidth = 8;
+          ctx.lineJoin = 'round';
+          ctx.stroke(reg.path);
+        }
+
+        // Fill with precomputed jewel-like gradient (crossfade to parent during unwind)
+        if (isFadingOut && reg.isNew) {
+          ctx.fillStyle = reg.parentGrad;
+          ctx.fill(reg.path);
+          if (fadeAlpha > 0.005) {
+            ctx.globalAlpha = fadeAlpha;
+            ctx.fillStyle = reg.grad;
+            ctx.fill(reg.path);
+            ctx.globalAlpha = 1;
+          }
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = reg.parentStrokeColor;
+          ctx.stroke(reg.path);
+          if (fadeAlpha > 0.005) {
+            ctx.globalAlpha = fadeAlpha;
+            ctx.strokeStyle = reg.strokeColor;
+            ctx.stroke(reg.path);
+            ctx.globalAlpha = 1;
+          }
+        } else {
+          ctx.fillStyle = reg.grad;
+          ctx.fill(reg.path);
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = reg.strokeColor;
+          ctx.stroke(reg.path);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // Draw uncut cyan-teal disk sprite (pure for stage 0, fast crossfade at cut 1 / unwind end)
+    if (s.uncutCrossfade > 0.005) {
+      ctx.save();
+      ctx.globalAlpha = s.uncutCrossfade;
+      if (pulse !== 1) {
+        ctx.translate(CONFIG.CX, CONFIG.CY);
+        ctx.scale(pulse, pulse);
+        ctx.translate(-CONFIG.CX, -CONFIG.CY);
+      }
+      ctx.drawImage(
+        ASSETS.uncutDisk,
+        CONFIG.CX - ASSETS.uncutHalf,
+        CONFIG.CY - ASSETS.uncutHalf
+      );
+      ctx.restore();
+    }
+
+    // Persistent landed cut seams (dark 3 px seam + faint cyan edge while pieces sit close;
+    // fades smoothly as pieces crack open so no unshifted ghost lines cross inner polygons)
+    const seamFade = clamp01(1 - (s.pieceOffset - 1.0) / 4.5);
+    for (let i = 0; i < CONFIG.CUT_COUNT; i++) {
+      const a = s.cutAlphas[i];
+      const fl = s.cutFlashes[i];
+      if ((a <= 0.005 || seamFade <= 0.005) && fl <= 0.005) continue;
+      const L = CUT_LINES[i];
+      const pad = 18;
+      const x1 = L.ax - L.tx * pad;
+      const y1 = L.ay - L.ty * pad;
+      const x2 = L.bx + L.tx * pad;
+      const y2 = L.by + L.ty * pad;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+
+      // Clip seam to expanded disk boundary so lines never jut far out into black void
+      ctx.beginPath();
+      ctx.arc(CONFIG.CX, CONFIG.CY, CONFIG.R + s.pieceOffset + 3, 0, TWO_PI);
+      ctx.clip();
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+
+      if (a > 0.005 && seamFade > 0.005) {
+        const sAlpha = a * seamFade;
+        ctx.globalAlpha = 0.60 * sAlpha;
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.28 * sAlpha;
+        ctx.strokeStyle = '#6ef8ff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Short landing flash along cut line (always crisp regardless of separation)
+      if (fl > 0.005) {
+        ctx.globalAlpha = 0.26 * fl;
+        ctx.strokeStyle = '#22f3ff';
+        ctx.lineWidth = 22;
+        ctx.stroke();
+        ctx.globalAlpha = 0.48 * fl;
+        ctx.strokeStyle = '#22f3ff';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        ctx.globalAlpha = 0.95 * fl;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    // Active sweeping blade (clipped to disk) with glowing leading edge + deterministic sparks
+    if (s.activeCut >= 0) {
+      const idx = s.activeCut;
+      const L = CUT_LINES[idx];
+      const u = s.sweepProgress;
+      const headX = L.ax + (L.bx - L.ax) * u;
+      const headY = L.ay + (L.by - L.ay) * u;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CONFIG.CX, CONFIG.CY, CONFIG.R + 2, 0, TWO_PI);
+      ctx.clip();
+
+      // Stacked translucent glow blade (no shadowBlur)
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(L.ax, L.ay);
+      ctx.lineTo(headX, headY);
+      ctx.strokeStyle = 'rgba(34, 243, 255, 0.16)';
+      ctx.lineWidth = 22;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(34, 243, 255, 0.36)';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(248, 255, 255, 0.98)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Bright leading-edge flare
+      ctx.beginPath();
+      ctx.arc(headX, headY, 22, 0, TWO_PI);
+      ctx.fillStyle = 'rgba(34, 243, 255, 0.22)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(headX, headY, 10, 0, TWO_PI);
+      ctx.fillStyle = 'rgba(200, 253, 255, 0.65)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(headX, headY, 4.5, 0, TWO_PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Tiny deterministic sparks trailing from the blade head
+      const spList = SPARKS[idx];
+      for (let i = 0; i < spList.length; i++) {
+        const sp = spList[i];
+        const age = (u - sp.tBias) * CONFIG.SWEEP_DUR;
+        if (age < 0 || age > sp.life) continue;
+        const lifeFrac = age / sp.life;
+        const bx0 = L.ax + (L.bx - L.ax) * sp.tBias;
+        const by0 = L.ay + (L.by - L.ay) * sp.tBias;
+        const sx = bx0 + L.nx * sp.side * sp.speed * age + L.tx * sp.drift * age;
+        const sy = by0 + L.ny * sp.side * sp.speed * age + L.ty * sp.drift * age;
+        ctx.fillStyle = `rgba(210,255,255,${((1 - lifeFrac) * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sp.size * (1 - lifeFrac * 0.5), 0, TWO_PI);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // "+k" amber badge popping above the disk
+    if (s.badgeCut >= 0) {
+      const p = s.badgeProgress;
+      const alpha = p < 0.15 ? p / 0.15 : (1 - easeInOutCubic((p - 0.15) / 0.85));
+      const scale = p < 0.28 ? 0.55 + 0.52 * easeOutBack(p / 0.28) : 1.07 - 0.07 * clamp01((p - 0.28) / 0.30);
+      const y = CONFIG.BADGE_Y_START - CONFIG.BADGE_Y_RISE * easeOutCubic(p);
+
+      ctx.save();
+      ctx.globalAlpha = clamp01(alpha);
+      ctx.translate(CONFIG.CX, y);
+      ctx.scale(scale, scale);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 72px ${CONFIG.FONT_CONDENSED}`;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(255, 174, 0, 0.25)';
+      ctx.lineWidth = 18;
+      ctx.strokeText(BADGE_LABELS[s.badgeCut], 0, 0);
+      ctx.strokeStyle = 'rgba(255, 196, 56, 0.45)';
+      ctx.lineWidth = 7;
+      ctx.strokeText(BADGE_LABELS[s.badgeCut], 0, 0);
+      ctx.fillStyle = CONFIG.AMBER_CORE;
+      ctx.fillText(BADGE_LABELS[s.badgeCut], 0, 0);
+      ctx.restore();
+    }
+  }
+
+  function renderFrame(t) {
+    const s = computeState(t);
+
+    // Pure black stage
+    ctx.fillStyle = CONFIG.BG;
+    ctx.fillRect(0, 0, CONFIG.LOGICAL_W, CONFIG.LOGICAL_H);
+
+    renderDiskStage(s);
+    renderHUD(s);
+    return s;
+  }
+
+  /* ==========================================================================
+   * 6. CONTROLS / RECORDING — Play/Pause, Replay, Mute, 20 s WebM Recorder
+   * ========================================================================== */
+  const btnPlay = document.getElementById('btnPlay');
+  const btnReplay = document.getElementById('btnReplay');
+  const btnMute = document.getElementById('btnMute');
+  const btnRecord = document.getElementById('btnRecord');
+  const recBadge = document.getElementById('recBadge');
+  const recTimeEl = document.getElementById('recTime');
+
+  let isPlaying = true;
+  let simTime = 0;
+  let lastFrameMs = null;
+
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let isRecording = false;
+  let recElapsed = 0;
+  let lastDownloadUrl = null;
+  let recStream = null;
+
+  function updateButtons() {
+    btnPlay.textContent = isPlaying ? 'Pause' : 'Play';
+    btnMute.textContent = AUDIO.muted ? 'Unmute' : 'Mute';
+    btnRecord.disabled = isRecording;
+    recBadge.classList.toggle('active', isRecording);
+  }
+
+  function togglePlay() {
+    ensureAudio();
+    isPlaying = !isPlaying;
+    if (isPlaying) {
+      lastFrameMs = null;
+    }
+    updateButtons();
+  }
+
+  function replay() {
+    ensureAudio();
+    simTime = 0;
+    resetAudioTracker(0);
+    lastFrameMs = null;
+    isPlaying = true;
+    renderFrame(0);
+    updateButtons();
+  }
+
+  function toggleMute() {
+    ensureAudio();
+    setMuted(!AUDIO.muted);
+    updateButtons();
+  }
+
+  function pickSupportedMimeType() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    for (let i = 0; i < CONFIG.REC_MIME_TYPES.length; i++) {
+      const m = CONFIG.REC_MIME_TYPES[i];
+      if (!m || MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return '';
+  }
+
+  function cleanupRecStream() {
+    if (recStream) {
+      const tracks = recStream.getTracks();
+      for (let i = 0; i < tracks.length; i++) {
+        // Do not stop the audio context destination track abruptly if reusing audioCtx,
+        // stop only canvas video capture tracks cleanly.
+        if (tracks[i].kind === 'video') tracks[i].stop();
+      }
+      recStream = null;
+    }
+  }
+
+  function startRecording() {
+    if (isRecording) return;
+    if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
+      btnRecord.textContent = 'Unsupported';
+      btnRecord.disabled = true;
+      return;
+    }
+
+    ensureAudio();
+
+    // Restart loop cleanly at t=0
+    simTime = 0;
+    resetAudioTracker(0);
+    lastFrameMs = null;
+    isPlaying = true;
+    recElapsed = 0;
+    recordedChunks = [];
+    renderFrame(0);
+
+    const videoStream = canvas.captureStream(60);
+    const combinedTracks = [...videoStream.getVideoTracks()];
+    if (AUDIO.mediaDest && AUDIO.mediaDest.stream) {
+      const audioTracks = AUDIO.mediaDest.stream.getAudioTracks();
+      for (let i = 0; i < audioTracks.length; i++) {
+        combinedTracks.push(audioTracks[i]);
+      }
+    }
+    recStream = new MediaStream(combinedTracks);
+
+    const mimeType = pickSupportedMimeType();
+    const options = mimeType
+      ? { mimeType, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 }
+      : { videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 };
+
+    try {
+      mediaRecorder = new MediaRecorder(recStream, options);
+    } catch (_err) {
+      mediaRecorder = new MediaRecorder(recStream);
+    }
+
+    mediaRecorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) {
+        recordedChunks.push(ev.data);
+      }
+    };
+
+    mediaRecorder.onstop = () => {
+      const blobType = (mediaRecorder && mediaRecorder.mimeType) || 'video/webm';
+      const blob = new Blob(recordedChunks, { type: blobType });
+      recordedChunks = [];
+      cleanupRecStream();
+      isRecording = false;
+      recTimeEl.textContent = 'REC 20.0s';
+      updateButtons();
+
+      if (lastDownloadUrl) {
+        URL.revokeObjectURL(lastDownloadUrl);
+      }
+      lastDownloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = lastDownloadUrl;
+      a.download = CONFIG.REC_FILENAME;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      // Expose metadata for verification without altering UI
+      window.__lastRecording = {
+        sizeBytes: blob.size,
+        mimeType: blob.type,
+        durationSec: recElapsed,
+        filename: CONFIG.REC_FILENAME,
+      };
+    };
+
+    mediaRecorder.start(250);
+    isRecording = true;
+    recTimeEl.textContent = 'REC 0.0s';
+    updateButtons();
+  }
+
+  function stopRecording() {
+    if (!isRecording || !mediaRecorder) return;
+    if (mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+  }
+
+  btnPlay.addEventListener('click', togglePlay);
+  btnReplay.addEventListener('click', replay);
+  btnMute.addEventListener('click', toggleMute);
+  btnRecord.addEventListener('click', startRecording);
+
+  // Unlock audio on any canvas tap too (convenient on mobile)
+  canvas.addEventListener('click', () => {
+    ensureAudio();
+  }, { passive: true });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 'r' || e.key === 'R') {
+      e.preventDefault();
+      replay();
+    } else if (e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      toggleMute();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    renderFrame(simTime);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    // Pause clock accumulation when tab is hidden so t never jumps on return
+    lastFrameMs = null;
+  });
+
+  function tick(nowMs) {
+    if (!document.hidden) {
+      if (lastFrameMs === null) {
+        lastFrameMs = nowMs;
+      }
+      const rawDt = (nowMs - lastFrameMs) * 0.001;
+      lastFrameMs = nowMs;
+      const dt = rawDt > 0 ? Math.min(rawDt, CONFIG.MAX_DT) : 0;
+
+      if (isPlaying) {
+        simTime += dt;
+        if (isRecording) {
+          recElapsed += dt;
+          if (recElapsed >= CONFIG.LOOP_DURATION) {
+            recElapsed = CONFIG.LOOP_DURATION;
+            simTime = CONFIG.LOOP_DURATION;
+            recTimeEl.textContent = 'REC 20.0s';
+            renderFrame(simTime);
+            stopRecording();
+            requestAnimationFrame(tick);
+            return;
+          }
+          recTimeEl.textContent = `REC ${recElapsed.toFixed(1)}s`;
+        }
+        if (simTime >= CONFIG.LOOP_DURATION) {
+          simTime %= CONFIG.LOOP_DURATION;
+        }
+        syncAudioForTime(simTime, true);
+      }
+
+      renderFrame(simTime);
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // Deterministic inspection hook for QA (read/seek without altering default behavior)
+  window.__everyCutSim = {
+    getGeometryReport: () => GEOM_REPORT,
+    getRegionCounts: () => REGIONS.counts.slice(),
+    getStateAt: (t) => {
+      const s = computeState(t);
+      return {
+        t: s.t,
+        cutsLanded: s.cutsLanded,
+        piecesCount: s.piecesCount,
+        pieceOffset: s.pieceOffset,
+        pulseScale: s.pulseScale,
+        formula2Alpha: s.formula2Alpha,
+        holdGlowAlpha: s.holdGlowAlpha,
+        uncutCrossfade: s.uncutCrossfade,
+        activeCut: s.activeCut,
+        badgeCut: s.badgeCut,
+      };
+    },
+    seek: (t) => {
+      isPlaying = false;
+      simTime = ((t % CONFIG.LOOP_DURATION) + CONFIG.LOOP_DURATION) % CONFIG.LOOP_DURATION;
+      resetAudioTracker(simTime);
+      lastFrameMs = null;
+      updateButtons();
+      return renderFrame(simTime);
+    },
+    getCanvasDataHash: () => {
+      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let hash = 2166136261 >>> 0;
+      for (let i = 0; i < d.length; i += 16) {
+        hash ^= d[i];
+        hash = Math.imul(hash, 16777619) >>> 0;
+      }
+      return hash >>> 0;
+    },
+    isRecording: () => isRecording,
+    getLastRecording: () => window.__lastRecording || null,
+    startRecording,
+    stopRecording,
+    replay,
+    dpr: () => currentDpr,
+  };
+
+  // Boot
+  resizeCanvas();
+  updateButtons();
+  renderFrame(0);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
