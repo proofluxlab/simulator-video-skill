@@ -52,7 +52,11 @@ simulator-video-skill/
     ├── pendulum-wave.md         # 15 pendulums re-sync at second 30
     ├── pendulum-wave.html       # Working single-file pendulum simulator
     ├── binary-merge.md          # 16 circles merge into 1, area conserved
-    └── binary-merge.html        # Working single-file binary merge simulator
+    ├── binary-merge.html        # Working single-file binary merge simulator
+    ├── one-turn-becomes-three.md   # 1/3 turn becomes 3 turns, gear ratio math
+    ├── one-turn-becomes-three.html # Working single-file gear simulator
+    ├── every-cut-adds-more.md      # 5 cuts, 16 pieces, p = n(n+1)/2 + 1
+    └── every-cut-adds-more.html    # Working single-file slice simulator
 ```
 
 ## Examples
@@ -65,6 +69,7 @@ simulator-video-skill/
 | [Pendulum Wave](examples/pendulum-wave.md) ([simulator](examples/pendulum-wave.html)) | Swing / sync | 30 s | "They sync at second 30!" |
 | [Binary Merge](examples/binary-merge.md) ([simulator](examples/binary-merge.html)) | Merge | 20 s | "16 circles become 1!" |
 | [One Turn Becomes Three](examples/one-turn-becomes-three.md) ([simulator](examples/one-turn-becomes-three.html)) | Spin | 20 s | "One turn becomes three!" |
+| [Every Cut Adds More](examples/every-cut-adds-more.md) ([simulator](examples/every-cut-adds-more.html)) | Slice | 20 s | "5 cuts, 16 pieces!" |
 
 Each example includes the concept, a ready-to-paste agent prompt, scene
 parameters, capture settings, and a caption pack.
